@@ -49,6 +49,7 @@
   #loading{font-size:18px;color:#ccc;margin-top:14px}
   #help,#pause{display:none}
 </style>
+<script>{const f=window.fetch;window.fetch=async(...a)=>{for(let i=0;;i++){try{const r=await f(a[0] instanceof Request?a[0].clone():a[0],a[1]);if(i>4||!(r.status===429||r.status>=500))return r}catch(e){if(i>4||e.name==='AbortError')throw e}await new Promise(k=>setTimeout(k,300*2**i+Math.random()*300))}}}</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./addons/"}}</script>
 </head>
 <body>

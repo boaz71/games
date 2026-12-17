@@ -23,6 +23,7 @@ canvas{display:block;width:100%;height:100%}
 <body>
 <canvas id="world" aria-label="Aurelia, M1 Airport Line"></canvas>
 <div id="load"><img src="assets/roundel.svg" alt=""><strong>METRO LIFE NEXT</strong><div id="route" aria-hidden="true"><div id="loaded"></div><span></span><span></span><span></span></div><span role="status" id="note">Opening the Airport Line…</span></div>
+<script>{const f=window.fetch;window.fetch=async(...a)=>{for(let i=0;;i++){try{const r=await f(a[0] instanceof Request?a[0].clone():a[0],a[1]);if(i>4||!(r.status===429||r.status>=500))return r}catch(e){if(i>4||e.name==='AbortError')throw e}await new Promise(k=>setTimeout(k,300*2**i+Math.random()*300))}}}</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="src/game.js"></script>
 </body></html>
