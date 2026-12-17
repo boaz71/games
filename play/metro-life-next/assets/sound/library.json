@@ -1,0 +1,163 @@
+{
+  "brake": {
+    "source": "pull-in",
+    "duration": 5.047,
+    "loop": false,
+    "start": 0,
+    "length": 5.047,
+    "highpass": 70,
+    "lowpass": 6700
+  },
+  "unseal": {
+    "source": "pull-in",
+    "duration": 1.838,
+    "loop": false,
+    "start": 7.672,
+    "length": 1.85,
+    "highpass": 55,
+    "lowpass": 9400
+  },
+  "seal": {
+    "source": "pull-out",
+    "duration": 3.217,
+    "loop": false,
+    "start": 3.367,
+    "length": 3.217,
+    "highpass": 57,
+    "lowpass": 7200
+  },
+  "drive": {
+    "source": "pull-out",
+    "duration": 11.432,
+    "loop": false,
+    "start": 9.873,
+    "length": 11.432,
+    "highpass": 46,
+    "lowpass": 6500
+  },
+  "approach": {
+    "source": "tram",
+    "duration": 12.083,
+    "loop": false,
+    "start": 12.617,
+    "length": 12.083,
+    "highpass": 47,
+    "lowpass": 6380
+  },
+  "doorbolt": {
+    "source": "tram",
+    "duration": 1.527,
+    "loop": false,
+    "start": 34.617,
+    "length": 1.527,
+    "highpass": 71,
+    "lowpass": 4600
+  },
+  "rolling": {
+    "source": "rail",
+    "duration": 25.928,
+    "loop": true,
+    "start": 73.861,
+    "length": 27.758,
+    "highpass": 37,
+    "lowpass": 7300
+  },
+  "voices": {
+    "source": "people",
+    "duration": 40.8487,
+    "loop": true,
+    "start": 113.523,
+    "length": 44.224,
+    "highpass": 146,
+    "lowpass": 4840
+  },
+  "cups": {
+    "source": "people",
+    "duration": 24.758,
+    "loop": true,
+    "start": 356.215,
+    "length": 26.548,
+    "highpass": 171,
+    "lowpass": 8270
+  },
+  "extractor": {
+    "source": "Original synthesis",
+    "duration": 8.752,
+    "loop": true
+  },
+  "tube": {
+    "source": "Original synthesis",
+    "duration": 8.362,
+    "loop": true
+  },
+  "flange": {
+    "source": "Original synthesis",
+    "duration": 6.637,
+    "loop": true
+  },
+  "turbine": {
+    "source": "Original synthesis",
+    "duration": 12.286,
+    "loop": true
+  },
+  "stone0": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "stone1": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "car0": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "car1": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "stairs0": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "stairs1": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "paving0": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "paving1": {
+    "source": "Original synthesis",
+    "duration": 0.49,
+    "loop": false
+  },
+  "joint0": {
+    "source": "Original synthesis",
+    "duration": 0.59,
+    "loop": false
+  },
+  "joint1": {
+    "source": "Original synthesis",
+    "duration": 0.59,
+    "loop": false
+  },
+  "air": {
+    "source": "Original synthesis",
+    "duration": 1.428,
+    "loop": false
+  },
+  "catch": {
+    "source": "Original synthesis",
+    "duration": 0.47,
+    "loop": false
+  }
+}

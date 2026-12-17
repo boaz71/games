@@ -1,0 +1,20 @@
+{
+  "approachEast": "The train now approaching platform one is the M1 for Airport Terminal.",
+  "approachWest": "The train now approaching platform one is the M1 for Central Plaza.",
+  "gap": "Please mind the gap between the train and the platform.",
+  "closing": "Stand clear of the closing doors, please.",
+  "east": "This is an M1 service to Airport Terminal, calling at Old Market.",
+  "west": "This is an M1 service to Central Plaza, calling at Old Market.",
+  "ome": "This train is for Airport Terminal.",
+  "omw": "This train is for Central Plaza.",
+  "cp": "Central Plaza. Exit here for the Civic Gardens and the river ferries.",
+  "om": "Old Market. Change here for the heritage tram to Cathedral Square.",
+  "at": "Airport Terminal. This is the last stop. Please take all your belongings with you.",
+  "look": "Please keep your luggage with you at all times.",
+  "glass": "For the Glasshouse exhibition, take the north exit towards Civic Gardens.",
+  "market": "The covered market is open until seven this evening. Use the Market Square exit.",
+  "cafe": "This is the final boarding call for Aurelia Airways flight two oh four to Varenna. Please proceed to gate A1.",
+  "airport": "Welcome to Aurelia International. Departures and check-in are straight ahead.",
+  "thanks": "Thank you for travelling with Aurelia Metro.",
+  "line": "For your safety, please stand behind the yellow line."
+}
