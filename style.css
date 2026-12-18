@@ -124,6 +124,7 @@ code{direction:ltr;unicode-bidi:embed;font:600 .92em Consolas,monospace}
 .next small{font:600 19px/1.4 Assistant,sans-serif;margin-bottom:8px}
 
 .foot{display:grid;grid-template-columns:1fr 1.3fr;gap:30px 60px;padding:clamp(36px,5vw,72px) var(--gut);background:var(--edge);color:#14161a}
+.foot .by{margin:14px 0 2px;font-weight:700}.foot .cr{margin:0;font-size:.9em;opacity:.8}
 .foot .big{font:700 58px/1 var(--show);margin-bottom:8px}.foot p{max-width:48ch}
 .foot ul{list-style:none;margin:0;padding:0;columns:3 150px;column-gap:24px}
 .foot li a{display:inline-block;font:700 27px/1 var(--show);padding:8px 0;text-decoration:none}.foot li a:hover{text-decoration:underline}
