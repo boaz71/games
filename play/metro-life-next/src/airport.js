@@ -320,7 +320,7 @@ function gate(e,s){
     leaf.children.forEach(q=>q.userData.moving=true);
     s.motion.push(t=>{
       const time=((t%246)+246)%246;
-      const open=Math.max(smooth(162.4,164.36,time)*(1-smooth(168.16,169.811,time)),leaf.userData.boarded=mix(leaf.userData.boarded||0,flow.boarded||flow.arriving?1:0,.08));
+      const open=Math.max(smooth(160,161.9,time)*(1-smooth(171.4,173.1,time)),leaf.userData.boarded=mix(leaf.userData.boarded||0,flow.boarded||flow.arriving?1:0,.08));
       leaf.position.x=29.428+d*(.91+.761*open);
     });
     b.box(cove,d*.99,2.66,.223,1.307,.042,.021);

@@ -358,6 +358,6 @@ export class Art {
     const k=[Math.floor(sim.t),sim.visit,sim.stopped].join();
     if(k===this.lastUpdate)return;
     this.lastUpdate=k;this.sim=sim;
-    for(const id of ['board0','board1','board2','dest','inside','gate','flights','cab','desk0','desk1','desk2'])this.live.paint(id);
+    for(const id of ['board0','board1','board2','dest','inside','gate','flights','cab','desk0','desk1','desk2','arrivals2'])this.live.paint(id);
   }
 }

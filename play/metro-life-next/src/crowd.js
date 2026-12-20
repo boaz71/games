@@ -271,6 +271,24 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
       [94,137,[[5.043,-27.18],[4.837,-21.717],[5.368,-11.117],[5.794,-4.12],[5.577,6.374],[5.478,14.577],[5.271,20.258]],-HALF,-HALF],
       [148,193,[[5.271,20.258],[5.236,9.571],[5.471,-2.271],[5.566,-12.817],[4.773,-22.233],[5.043,-27.18]],-HALF,-HALF]
     ]));
+    // Baggage claim (terminal.js): two passengers wait at belt 1, and two arrivals come out of the Gate A1 doors
+    // while they are open (162-170 s), wait at the belt, then leave by the arrivals exit for the M1.
+    anchor(airport,1,14.75,-19.6,Math.PI,{bow:.12,look:.25,lookTint:[.8,.7,.6]});
+    anchor(airport,13,14.6,-23.95,0,{bow:.15,look:.1,lookTint:[1.2,.9,.7]});
+    const timed=(a,t0,t1)=>{const tick=a.tick;a.tick=(sim,avoid)=>{const t=((sim.t%246)+246)%246;a.actor.visible=t>=t0&&t<=t1;if(a.actor.visible)tick(sim,avoid)};return a};
+    const fromGate=[[29.43,-14.3],[27.7,-13.95],[26.6,-14.2],[25.6,-16.0],[23.6,-17.5]];
+    const arrivals=[
+      {t0:160.9,id:6,wait:9,leg1:[...fromGate,[21.9,-17.95],[20.0,-18.5],[16,-18.6],[13.4,-19.0],[12.3,-20.0],[12.35,-22.5]],
+        leg2:[[12.35,-22.5],[11.1,-22.4],[9.9,-22.5],[8.6,-22.4],[6.5,-21.8]]},
+      // the second waits on the far side of the belt, clear of the way to the escalators
+      {t0:169.6,id:14,wait:24,leg1:[...fromGate,[22.9,-20.2],[22.2,-23.0],[20.5,-24.3],[18.2,-24.15]],
+        leg2:[[18.2,-24.15],[15.6,-24.75],[13.4,-25.3],[11.6,-25.1],[10.2,-24.2],[8.4,-24.0],[6.6,-24.2]]}];
+    for(const [i,{t0,id,wait,leg1,leg2}] of arrivals.entries()){
+      const len=q=>q.slice(1).reduce((n,p,j)=>n+Math.hypot(p[0]-q[j][0],p[1]-q[j][1]),0);
+      const t1=t0+len(leg1)/1.15,t2=t1+wait,t3=t2+len(leg2)/1.15;
+      walkers.push(timed(pedestrian(world,lib,id,{stride:1.12,seed:63.1+i*5,lookTint:[[.7,.8,1.1],[1.1,.75,.55]][i]},2,t0,246,
+        [[t0,t1,leg1,-2.2,i?0:Math.PI],[t2,t3,leg2,i?-HALF:Math.PI,-HALF]]),t0,t3+.3));
+    }
     // Aboard the AM-38 at stand A1 (cabin.js): passengers in their seats, a flight attendant at the door, and two
     // late passengers who walk down the jet bridge while the gate doors are open (162-170 s) and take their seats.
     // They are drawn only while the camera is in the bridge or the cabin.

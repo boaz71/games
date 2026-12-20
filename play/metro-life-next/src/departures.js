@@ -14,6 +14,17 @@ export function flightsAt(t){
   }).sort((a,b)=>a.departure-b.departure);
 }
 export const gateAt=t=>flightsAt(t).find(f=>f.gate==='A1');
+// Arrivals: a flight lands every quarter hour from one of the same cities. Aurelia Air bags come to belt 1.
+const fromCities=['Liora','Varenna','Bellora','Westhaven','Isola','Solenne','Cortavia','Mistral Bay'];
+export function arrivalsAt(t){
+  const slot=Math.floor((t+600)/900),list=[];
+  for(let k=-2;k<4;k++){
+    const n=slot+k,landing=n*900-600,left=landing-t,i=((n%8)+8)%8,au=i%2===0;
+    list.push({city:fromCities[i],time:clockAt(landing).slice(0,2).join(':'),code:(au?'AU ':i%3?'LS ':'EV ')+(205+n%40*2),
+      status:left>0?(left<420?'Landing':'Expected'):left>-900&&au?'Belt 1':'Landed'});
+  }
+  return list;
+}
 
 export function airSigns(add,live,art,{rect,line,label,circle,path,gradient,serif}){
   const base='#112436',chalk='#fff8e8',gold='#ffc156',pale='#a4cbe2',air='#174a93';
@@ -131,7 +142,23 @@ export function airSigns(add,live,art,{rect,line,label,circle,path,gradient,seri
       [f.time,f.city,f.code,f.gate,f.status].forEach((msg,j)=>label(c,msg,x[j],y,j===4?36:41,j===4?accent(f):j===3?gold:chalk,530));
     }
   },.93);
+  const tiny=k=>draw=>(c,w,h)=>{c.save();c.scale(k,k);draw(c,w/k,h/k);c.restore()};
   const small=draw=>(c,w,h)=>{c.save();c.scale(.5,.5);draw(c,w/.5,h/.5);c.restore()};
+  // the arrivals board by baggage claim (terminal.js), repainted with the clock
+  live.add('arrivals2',280,176,tiny(.4)((c,w,h)=>{
+    const t=art.sim?.t??0;
+    rect(c,0,0,w,h,'#081526');rect(c,0,0,w,140,base);
+    bird(c,45,60,1.05,gold);label(c,'Arrivals',224,70,74,chalk,600);
+    label(c,clockAt(t).slice(0,2).join(':'),w-40,69,60,chalk,450,'right');
+    const x=[51,300,760,1040];
+    ['TIME','FROM','FLIGHT','STATUS'].forEach((title,j)=>label(c,title,x[j],184,24,pale,550));
+    for(const [i,f] of arrivalsAt(t).entries()){
+      const y=258+i*104;
+      if(i%2===0)rect(c,0,y-52,w,104,'#112134');
+      const col=f.status==='Belt 1'?'#91d8ff':f.status==='Landed'?'#86eab9':f.status==='Landing'?gold:chalk;
+      [f.time,f.city,f.code,f.status].forEach((msg,j)=>label(c,msg,x[j],y,j===3?40:46,j===3?col:chalk,530));
+    }
+  }),.93);
   // the departures flow (terminal.js): the way from the platform, the check-in hall, the arrivals exit, the shop
   live.add('claim',352,49,small((c,w,h)=>{
     rect(c,0,0,w,h,base);rect(c,22,30,40,32,gold,5);rect(c,34,22,16,10,gold,3);

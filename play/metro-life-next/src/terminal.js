@@ -305,6 +305,8 @@ function baggageClaim(e,s){
   s.blocks.push({x:cx+.4,z:cz,halfX:L/2+r+.55+.4,halfZ:r+.5});
   for(const f of [1,-1])s.items.push({x:cx,z:s.z+cz+f*(r+.95),action:'claim'});
   hanging(e,s.parent,cx,3.2,cz-r-1.6,3.0,.42,'claim',()=>7.522+(cx-9.41)*.116,frame);
+  // the arrivals board, hung where the passengers come from the gates
+  hanging(e,s.parent,12.9,2.95,cz+r+2.6,2.2,1.38,'arrivals2',()=>7.522+(12.9-9.41)*.116,frame);
   // the suitcases riding round
   const cols=[0x34383e,0x1f4b6e,0x6b2d1f,0x2f5b3a,0x9a8f80,0x16191d,0xb8452e,0x3f3a52,0x5a6a72,0x22262b,0x8a6a3a];
   const bags=[];
