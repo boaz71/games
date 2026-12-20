@@ -4,6 +4,7 @@ import {STOPS, clockAt, boardAt, nearestDoor, DOOR_WIDTH} from './timetable.js';
 const SIDE=1.464;                    // the platform side of the car (player.js sill)
 import {MISSIONS,FARE,DAY_PASS,PRICES,DUTY_FREE} from './trip.js';
 import {TOPICS,REGULARS} from './residents.js';
+import {arena,record} from './arena.js';
 import {stationClear} from './player.js';
 
 const glyphs = {
@@ -189,6 +190,10 @@ export class Interface{
         '<blockquote class="said">“'+(answer?answer.line:line)+'”</blockquote>'+
         (answer?.gift?'<div class="ticket"><strong>'+answer.gift.name+'</strong><span>'+answer.gift.text+'</span><small>A GIFT FROM '+who.name.split(' ')[0].toUpperCase()+' &nbsp; / &nbsp; SAVED IN YOUR LINE GUIDE</small></div>':'')+
         (answer?'':'<p>'+g.world.residents.where(a)+'.'+(times>1?' You have talked '+times+' times today.':' The first time today.')+'</p>')+
+        (who.arena&&arena.online?(!arena.name?
+          '<div class="arena-ask"><label>Your name in IronCrypt Arena <input id="arena-name" maxlength="24" autocomplete="off" spellcheck="false"></label>'+btn('arena-name','So '+who.arena+' remembers you there too')+'</div>':
+          (()=>{const r=record(who.arena);if(!r)return '';const met=r.k+r.d+r.games>0;
+            return '<blockquote class="said arena">“'+(met?who.arenaLines.met:who.arenaLines.never).replace('{k}',r.k).replace('{d}',r.d).replace('{g}',Math.max(1,r.games))+'”</blockquote><p class="small">IronCrypt Arena · '+arena.name+'</p>'})()):'')+
         TOPICS.map(([t,label])=>btn('ask-'+t,(heard.includes(t)?'✓ ':'')+label)).join('')+btn('back','Goodbye',true);
     }else if(key==='missions'){
       title='Missions';

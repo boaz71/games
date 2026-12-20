@@ -200,7 +200,7 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
 
     // Inbound passengers board the opposite end and leave through real
     // open doors, including the trip across the timetable wrap at t=246.
-    walkers.push(traveller(world,lib,0,{stride:1.146,seed:31.16,lookTint:[.401,.648,.826],scale:.969,resident:'vesper'},
+    walkers.push(traveller(world,lib,7,{stride:1.146,seed:31.16,lookTint:[.401,.648,.826],scale:.969,resident:'vesper'},   // (a man, as in IronCrypt)
       {id:2,enter:[102,123,[[11.268,-38.887],[11.057,-32.468],[10.512,-27.773],[9.946,-24.317],[7.69,-23.912],[5.038,-22.653],[3.637,-20.724]],-.035,-1.657],
         route:[133.29,138.178,[[3.637,-20.724],[2.706,-20.277],[1.712,-20.203],[.393,-20.21],[-.681,-20.236]],-1.657,1.433]},
       {id:1,street:[211.11,236.214,[[17.671,-17.217],[22.356,-17.217],[26.753,-17.217],[28.665,-17.748],[29.434,-20.821],[28.68,-25.324],[26.19,-28.151],[21.516,-29.877]],HALF,-HALF],

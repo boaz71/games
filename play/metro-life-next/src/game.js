@@ -16,6 +16,7 @@ import {Residents} from './residents.js';
 import {gateAt} from './departures.js';
 import {flow,PLAN} from './flow.js';
 import {TerminalSound,placeOf} from './terminal-sound.js';
+import {arena,connect as arenaConnect,setName as arenaName,meet as arenaMeet} from './arena.js';
 import {toWorld,rowX,CABIN_FLOOR,A as PLANE} from './cabin.js';
 
 const params=new URLSearchParams(location.search);
@@ -106,6 +107,7 @@ class Experience{
   action(what,hint) {
     if(what==='talk'&&hint?.resident){
       this.talking={...this.world.residents.talk(hint.resident,this.trip),a:hint.resident,answer:null};
+      if(this.talking.who.arena)arenaMeet(this.talking.who.arena,'talk',{where:this.player.aboard?'the M1':this.player.onStreet?this.player.station.exit:this.player.station.name});
       this.open('talk');
       if(this.world.residents.met.size>=3)this.mission('meet');
       return;
@@ -114,11 +116,23 @@ class Experience{
       const res=this.world.residents.ask(this.talking.id,what.slice(4),this.trip);
       if(!res)return;
       this.talking.answer=res;
+      const ar=this.talking.who.arena;
+      if(ar&&res.fresh)arenaMeet(ar,'topic',{topic:what.slice(4)});
+      if(ar&&res.gift)arenaMeet(ar,'gift');
       if(res.gift){
         if(res.gift.effect==='coffee'){this.trip.voucher=true;this.trip.save()}
         this.mission('friend');
       }
       this.ui.open('talk');return;
+    }
+    if(what==='arena-name'){
+      const v=document.getElementById('arena-name')?.value||'';
+      if(v.trim())arenaName(v).then(()=>{
+        const p=this.player,who=this.talking?.who?.arena;     // this conversation counts too
+        if(who)arenaMeet(who,'talk',{where:p.aboard?'the M1':p.onStreet?p.station.exit:p.station.name});
+        this.ui.open('talk');
+      });
+      return;
     }
     if(what==='map')what='guide';
     if(what.startsWith('start-')){
@@ -490,6 +504,7 @@ async function boot(){
   }
   e.markCabin(world.train.parent);
   const game=new Experience(e,world,settings,qa);
+  arenaConnect().then(on=>{if(on)console.log('IronCrypt Arena link on')});
   function view({time=-2,eye=[3.3,1.65,31],at=[3.15,1.58,20],fov=61,relative=false}={}){
     const sim=tripAt(time),c=e.camera;
     if(relative){
