@@ -307,12 +307,12 @@ function terrace(e,s){
   seat.lathe(walnut,0,0,0,[[.132,.227],[.137,.252],[.155,.252],[.158,.227]],16);
   seat.shade(0,.009,0,1.112,.898,.617);
   for(const [i,[x,_,z]]of tables.entries()){
-    s.blocks.push({x,z,r:.353});
+    s.blocks.push({x,z,r:.353,low:true});
     for(const d of sides){
       const yaw=(d===1?Math.PI:0)+(i===0?.14:i===1?-.11:.035)*d;
       const sx=x+(i-1)*.062*d,sz=z+.787*d;
       places.push([sx,0,sz,yaw]);
-      s.blocks.push({x:sx,z:sz,r:.231});
+      s.blocks.push({x:sx,z:sz,r:.231,low:true});
       s.seats.push({x:sx,z:s.z+sz,yaw,owner:s,seat:true});
     }
     if(i!==1)cup(extras,x-.124,.776,z+.107);

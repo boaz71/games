@@ -11,6 +11,12 @@ import {Player,START} from './player.js';
 import {Interface,readSettings} from './ui.js';
 import {directTour,TOUR_DURATION} from './tour.js';
 import {clamp,mix} from './math.js';
+import {Trip,FARE,DAY_PASS,PRICES,DUTY_FREE} from './trip.js';
+import {Residents} from './residents.js';
+import {gateAt} from './departures.js';
+import {flow,PLAN} from './flow.js';
+import {TerminalSound,placeOf} from './terminal-sound.js';
+import {toWorld,rowX,CABIN_FLOOR,A as PLANE} from './cabin.js';
 
 const params=new URLSearchParams(location.search);
 const note=document.querySelector('#note');
@@ -24,6 +30,8 @@ class Experience{
     this.engine=e;this.world=world;this.settings=settings;this.qa=qa;
     this.mode='welcome';this.panel=null;this.hidden=false;this.showFPS=false;
     this.keys=new Set();this.player=new Player(world);this.time=-2.88;
+    // The traveller's card, purchases and missions (trip.js), kept between visits.
+    this.trip=new Trip(qa?null:undefined);this.player.trip=this.trip;
     // Optional local deep links offer a quick way to inspect another stop.
     this.chooseStart(params.get('start'));
     this.clock=0;this.fps=0;
@@ -41,7 +49,7 @@ class Experience{
     const p=this.player;
     p.reset(this.startId);
     if(this.startId===2){
-      Object.assign(p,{x:19.535,z:692.481,yaw:-.196,pitch:-.043});
+      Object.assign(p,{x:12.2,z:701.2,yaw:-2.75,pitch:-.04});   // the check-in hall, from the platform entrance
     }else if(this.exitStart){
       Object.assign(p,{x:6.881,z:14.749+STOPS[this.startId].z,yaw:-Math.PI/2,pitch:.223});
     }else if(this.streetStart){
@@ -90,12 +98,28 @@ class Experience{
     try{
       const ctx=new AudioContext({latencyHint:'interactive'});
       this.sound=new SoundScene(ctx,this.settings,(line,duration)=>this.ui.caption(line,duration));
-      this.audioReady=this.sound.init().catch(err=>{
+      this.audioReady=this.sound.init().then(()=>{this.ambience=new TerminalSound(this.sound)}).catch(err=>{
         console.warn('Sound unavailable',err);this.ui.toast('Audio could not be loaded');
       });
     }catch(err){console.warn('Audio unavailable',err)}
   }
-  action(what) {
+  action(what,hint) {
+    if(what==='talk'&&hint?.resident){
+      this.talking={...this.world.residents.talk(hint.resident,this.trip),a:hint.resident,answer:null};
+      this.open('talk');
+      if(this.world.residents.met.size>=3)this.mission('meet');
+      return;
+    }
+    if(what.startsWith('ask-')&&this.talking){
+      const res=this.world.residents.ask(this.talking.id,what.slice(4),this.trip);
+      if(!res)return;
+      this.talking.answer=res;
+      if(res.gift){
+        if(res.gift.effect==='coffee'){this.trip.voucher=true;this.trip.save()}
+        this.mission('friend');
+      }
+      this.ui.open('talk');return;
+    }
     if(what==='map')what='guide';
     if(what.startsWith('start-')){
       this.chooseStart(what.slice(6));this.ui.capUntil=this.ui.msgUntil=0;
@@ -117,10 +141,13 @@ class Experience{
       this.open(what);
     }else if(/^sample[0-4]$/.test(what)){
       const id=Number(what.at(-1));
+      if(!this.trip.buy(this.trip.stallPrice(id),merchants[id].item))return this.short();
       this.marketVisits.add(id);this.resume();
-      this.ui.toast(merchants[id].item+'  ·  Saved in your line guide (T)',3500);
-    }else if(['locations','settings','guide','help','pause','info','ticket','coffee','lumeCafe','gate','heritage','flights','airportInfo','folio','drop0','drop1','drop2'].includes(what)){
+      this.ui.toast(merchants[id].item+'  ·  '+this.trip.money(this.trip.stallPrice(id))+'  ·  Saved in your line guide (T)',3500);
+      this.mission('stall');
+    }else if(['locations','settings','guide','help','pause','info','ticket','coffee','lumeCafe','gate','heritage','flights','airportInfo','folio','drop0','drop1','drop2','missions','security','dutyfree','aircraft','claim','gate2'].includes(what)){
       this.open(what);
+      if(what==='flights'&&this.player.stationId===2)this.mission('departures');
     }else if(what==='mute'){
       this.settings.muted=!this.settings.muted;this.ui.save();this.settingsChanged('muted');
       if(this.mode==='play')this.ui.toast(this.settings.muted?'Sound off':'Sound on',1500);
@@ -137,14 +164,153 @@ class Experience{
       const next=boardAt(STOPS[p.stationId],this.time);
       if(!next.here)this.time+=Math.max(0,next.remaining-12);
       this.sim=tripAt(this.time);this.ui.arrive(p.onStreet?p.station.exit:STOPS[p.stationId].name);this.resume();
+    }else if(what==='newtrip'){
+      this.trip.reset();this.pass=this.coffee=this.guidebook=false;this.marketVisits.clear();
+      this.ui.open('missions');this.ui.toast('A new trip  ·  '+this.trip.money()+' on your card');
+    }else if(what==='land'){
+      // the flight back: you land at Aurelia, still in your seat's row, and leave by the jet bridge
+      const fl=this.trip.flight;if(!fl)return;
+      this.trip.arrival={code:fl.code.replace(/\d+$/,n=>String(+n+1)),from:fl.city,seat:fl.seat};
+      this.trip.endFlight();this.seated=false;
+      const [x,z]=toWorld(rowX(parseInt(fl.seat))+.05,0);
+      Object.assign(this.player,{stationId:2,aboard:false,seat:null,transition:null,x,z:STOPS[2].z+z,elevation:CABIN_FLOOR,yaw:Math.atan2(Math.cos(PLANE.yaw),-Math.sin(PLANE.yaw)),pitch:-.05});
+      this.watchFlow();this.resume();
+      this.say('Welcome to Aurelia. Aurelia Air flight '+this.trip.arrival.code+' from '+this.trip.arrival.from+' has arrived at gate A1. Baggage will be on belt 1, by the arrivals exit.');
+    }else if(what==='takebag'){
+      if(!this.trip.arrival)return;
+      this.trip.arrival=null;this.trip.bought.push('Your suitcase, from belt 1');this.trip.save();
+      this.resume();this.ui.toast('Your bag  ·  the arrivals exit to the M1 is just behind you',3600);this.mission('bag');
+    }else if(what==='kiosk'){
+      this.open('drop0');
+    }else if(/^dfs[0-2]$/.test(what)){
+      const item=DUTY_FREE[Number(what.at(-1))];
+      if(!this.trip.buy(item.price,item.name+' (Aurelia Duty Free)'))return this.short();
+      this.resume();this.ui.toast(item.name+'  ·  '+this.trip.money(item.price)+'  ·  in your bag',3200);
+    }else if(what==='checkin'){
+      const f=gateAt(this.sim.t);
+      if(f.status==='Closed')return this.ui.toast('Check-in for '+f.code+' has closed');
+      this.trip.checkIn(f,code=>this.world.stations[2].seats.some(q=>q.cabin===code&&q.occupied));this.ui.open('drop0');this.mission('checkin');
+    }else if(what==='drink'){
+      this.coffee=false;this.ui.open('security');this.ui.toast('Coffee finished  ·  no liquids in your bag');
+    }else if(what==='screen'){
+      if(!this.trip.screen())return;
+      this.resume();this.ui.toast('Cleared security  ·  Gate A1 is beside the glass wall',3600);this.mission('security');
+    }else if(what==='board'){
+      if(!this.trip.board())return;
+      this.resume();this.ui.toast('Boarding pass scanned  ·  the doors are open, walk down the jet bridge',4200);
+    }else if(what==='newflight'){
+      this.trip.endFlight();this.seated=false;
+      if(this.player.stationId===2&&this.player.x>27)Object.assign(this.player,{x:24.4,z:STOPS[2].z-9.6,yaw:-2.4,elevation:0,seat:null,transition:null});
+      this.resume();this.ui.toast('Back in the terminal  ·  the arrivals exit leads to the M1',3600);
+    }else if(what==='takeoff'){
+      this.seated=true;this.mission('fly');this.open('aircraft');
     }else if(what==='take-guide'){
+      if(!this.guidebook&&!this.trip.buy(PRICES.guide,'Folio city guide'))return this.short();
       const first=!this.guidebook;this.guidebook=true;
       this.resume();
       if(first)this.ui.toast('Guide saved  ·  Press T to read it on the train');
-    }else if(what==='pass'||what==='coffee-take'){
-      this[what==='pass'?'pass':'coffee']=true;
-      this.resume();this.ui.toast(what==='pass'?'City Pass collected  ·  All zones':'Enjoy your coffee.');
+    }else if(what==='pass'){
+      if(!this.trip.dayPass&&!this.trip.buyDayPass())return this.short();
+      this.pass=true;this.resume();this.ui.toast('Day pass on your card  ·  All zones, all day');this.mission('daypass');
+    }else if(what==='coffee-take'){
+      const lume=this.panel==='lumeCafe';
+      if(!lume&&this.trip.voucher){
+        this.trip.voucher=false;this.trip.bought.push('Coffee at Kettle & Co. (from Nyx)');this.trip.save();
+        this.coffee=true;this.resume();this.ui.toast('Coffee on Nyx  ·  the crew voucher is used');this.mission('coffee');return;
+      }
+      if(!this.trip.buy(lume?PRICES.lume:PRICES.coffee,lume?'Espresso at Caffè Lume':'Coffee at Kettle & Co.'))return this.short();
+      this.coffee=true;this.resume();this.ui.toast('Enjoy your coffee  ·  '+this.trip.money(lume?PRICES.lume:PRICES.coffee));
+      if(!lume)this.mission('coffee');
     }
+  }
+  short(){this.ui.toast('Not enough on your card  ·  '+this.trip.money()+' left',3000)}
+  mission(id){
+    const m=this.trip.achieve(id);
+    if(m)this.ui.toast('Mission done: '+m.text+'  ·  +'+m.pts+' points  ·  +3.00 on your card',4200);
+  }
+  // What the player has just done that a mission asks for (each frame of play).
+  watchMissions(){
+    const p=this.player,was=this.wasAboard;
+    if(p.aboard&&!was){this.mission('ride');this.rodeFrom=p.stationId}
+    if(!p.aboard&&was&&p.stationId===2&&this.rodeFrom!==2)this.mission('airport');
+    if(p.aboard&&p.seat)this.mission('seat');
+    if(p.cab)this.mission('front');
+    if(p.onStreet)this.mission(p.stationId===1?'market':'gardens');
+    this.wasAboard=p.aboard;
+  }
+  // flow.js: what the doors and barriers of the airport let through now
+  watchFlow(){
+    const st=this.trip.flight?.stage,p=this.player;
+    flow.screened=st==='screened'||st==='boarded';flow.boarded=st==='boarded';
+    flow.arriving=!!this.trip.arrival;this.world.stations[2].claimMine=flow.arriving;
+    if(p.stationId===2&&!p.aboard){
+      const z=p.z-STOPS[2].z;
+      if(p.x>PLAN.wall+.05&&z<PLAN.line)flow.airside=true;
+      else if(p.x<8.75||z>PLAN.line+.3)flow.airside=false;
+    }else flow.airside=false;
+    // in the cabin: the seat on the boarding pass closes the door
+    const seat=p.seat?.spot?.cabin;
+    if(seat&&seat!==this.lastSeat){
+      this.lastSeat=seat;
+      if(st==='boarded'&&seat===this.trip.flight.seat&&!this.seated)setTimeout(()=>this.action('takeoff'),900);
+      else if(st==='boarded'&&seat!==this.trip.flight.seat)this.ui.toast('This is seat '+seat+'  ·  yours is '+this.trip.flight.seat,3000);
+    }
+    if(!seat)this.lastSeat=null;
+  }
+  // Boarding calls for Gate A1, heard anywhere in the terminal: when the flight starts boarding, at the final call
+  // (repeated while it lasts) and when the gate closes. A chime, a caption, and a voice from the browser's own speech.
+  gateCalls(sim){
+    const p=this.player;
+    if(p.stationId!==2||p.aboard){this.lastStatus=null;return}
+    const f=gateAt(sim.t),t=sim.t,fl=this.trip.flight;
+    if(f.code!==this.lastCode){this.lastCode=f.code;this.lastStatus=f.status;this.nextCall=t+25;return}
+    let line=null;
+    const mine=fl&&fl.code===f.code&&fl.stage!=='boarded';
+    if(f.status!==this.lastStatus){
+      this.lastStatus=f.status;
+      line=f.status==='Boarding'?'Aurelia Air flight '+f.code+' to '+f.city+' is now boarding at gate A1. Please have your boarding pass ready.':
+        f.status==='Final call'?'This is the final call for flight '+f.code+' to '+f.city+'. Please go immediately to gate A1.':
+        f.status==='Closed'?'Flight '+f.code+' to '+f.city+' is now closed. Gate A1 is closed.':null;
+      this.nextCall=t+(f.status==='Final call'?60:120);
+    }else if((f.status==='Boarding'||f.status==='Final call')&&t>this.nextCall){
+      this.nextCall=t+(f.status==='Final call'?60:120);
+      line=f.status==='Final call'?'Final call for flight '+f.code+' to '+f.city+', gate A1.':'Flight '+f.code+' to '+f.city+' is boarding at gate A1.';
+    }
+    if(!line&&t>(this.nextGeneral??(this.nextGeneral=t+70))){
+      this.nextGeneral=t+150;
+      const general=[
+        'Please keep your baggage with you at all times. Unattended baggage may be removed.',
+        'Baggage from Aurelia Air flight AU 205 from Liora is now arriving on belt 1.',
+        'Trains to the city: the M1 to Old Market and Central Plaza leaves from the platform, through the arrivals exit.',
+        'Liquids over one hundred millilitres must be left before security.'];
+      line=general[(this.generalIndex=(this.generalIndex??-1)+1)%general.length];
+    }
+    if(!line)return;
+    if(mine&&f.status==='Final call')line+=' Passenger in seat '+fl.seat+', your gate is closing.';
+    this.say(line);
+  }
+  say(line){
+    this.lastCall=line;
+    this.ui.caption(line,Math.max(5000,line.length*70));
+    this.chime();
+    try{
+      if(window.speechSynthesis&&!this.settings.muted&&!this.qa){
+        const u=new SpeechSynthesisUtterance(line);
+        const voice=speechSynthesis.getVoices().find(v=>/en-GB/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));
+        if(voice)u.voice=voice;
+        u.rate=.95;u.volume=Math.min(1,this.settings.volume/100);
+        speechSynthesis.cancel();setTimeout(()=>speechSynthesis.speak(u),900);
+      }
+    }catch{}
+  }
+  chime(){
+    const ctx=this.sound?.ctx;if(!ctx||this.settings.muted)return;
+    const t=ctx.currentTime;
+    [[659,0],[523,.32],[392,.64]].forEach(([f,d])=>{
+      const o=ctx.createOscillator();o.type='sine';o.frequency.value=f;
+      const g=ctx.createGain();g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.09,t+d+.02);g.gain.exponentialRampToValueAtTime(.0005,t+d+.9);
+      o.connect(g);g.connect(this.sound.sends);o.start(t+d);o.stop(t+d+1);
+    });
   }
   endTour(){
     Object.assign(this,this.beforeTour);this.sim=tripAt(this.time);this.ui.capUntil=0;this.redraw=true;
@@ -187,7 +353,7 @@ class Experience{
         return;
       }
       if(this.panel){
-        if(this.panel==='guide'&&code==='KeyT')this.action('back');
+        if(this.panel==='guide'&&code==='KeyT'||this.panel==='missions'&&code==='KeyJ')this.action('back');
         return;
       }
       if(code==='KeyM')return this.action('mute');
@@ -211,8 +377,9 @@ class Experience{
         this.player.toggleFree(this.sim);this.ui.toast(this.player.free?'Free camera  ·  Space up  /  Q down':'Back on foot');return;
       }
       if(code==='KeyT')return this.open('guide');
+      if(code==='KeyJ')return this.open('missions');
       if(code==='KeyE'){
-        this.player.interact(this.sim,key=>this.action(key));return;
+        this.player.interact(this.sim,(key,h)=>this.action(key,h));return;
       }
       this.keys.add(code);
       if(code==='Space'||code.startsWith('Arrow'))ev.preventDefault();
@@ -253,6 +420,9 @@ class Experience{
       const wasAbove=this.player.onStreet;
       this.player.update(dt,key,sim,(surface,id)=>this.sound?.step(surface,id));
       this.player.camera(c,sim,this.settings);c.fov=this.player.cab?clamp(desiredFov+7,60,83):desiredFov;
+      this.watchMissions();
+      this.watchFlow();
+      this.gateCalls(sim);
       if(!wasAbove&&this.player.onStreet)this.ui.arrive(this.player.station.exit);
       else if(wasAbove&&!this.player.onStreet)this.ui.arrive(this.player.station.name);
       else if(sim.stopped&&!this.sim.stopped&&!this.player.onStreet&&(this.player.aboard||this.player.stationId===sim.stop.id))this.ui.arrive(sim.stop.name);
@@ -260,6 +430,7 @@ class Experience{
     c.updateProjectionMatrix();
     this.world.update(sim,this.mode==='play'&&!this.player.free&&!this.player.aboard?this.player:null);
     this.sound?.update(sim,this.sim,c,this.player,this.mode);
+    if(this.ambience&&this.mode!=='welcome')this.ambience.update(c.position,placeOf(c.position),sim);
     this.sim=sim;e.draw(sim);
     this.ui.update(now);
     this.redraw=false;
@@ -314,6 +485,7 @@ async function boot(){
   if(cast){
     await announce('Bringing in the passengers…',81);
     world.crowd=await populate(e,world,await cast,true);mark('people');
+    world.residents=new Residents(world.crowd);
     e.casters=new MovingShadows(e,world);
   }
   e.markCabin(world.train.parent);

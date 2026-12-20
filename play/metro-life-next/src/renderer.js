@@ -126,7 +126,7 @@ export class Engine {
       if(!obj.isMesh)return;
       if(obj.userData.type==='solid'&&!obj.name.startsWith('City blocks')&&/Terrazzo|Glazed concourse|Car \d|Plug door|Aerodynamic shell|Portal|Soffit seams|colonnade|Tunnel lining|barrel|arcades|island|glass and brass|fins|steel and glass|Airfield curtain|Transfers|Transfer gallery|bridge entrance|Apron · taxiway|AM-38|Maple soffit|Stairway|Ticket dispenser|ochre district|stone quays|mouths of the bore|Glasshouse|Bridge · cap/.test(obj.name))
         obj.layers.enable(5);
-      if(!obj.userData.noReflection&&!/Sleepers|Ballast|Permanent|Tunnel|moquette|grips|Seat backs|M1 trucks|Underfloor|Distant|Passing lamps|Segment joints|portal|bellows|Terrazzo/.test(obj.name))
+      if(!obj.userData.noReflection&&!/Sleepers|Ballast|Permanent|Tunnel|moquette|grips|Seat backs|M1 trucks|Underfloor|Distant|Passing lamps|Segment joints|portal|bellows|Terrazzo|Marble borders|Geometric inlay/.test(obj.name))
         obj.layers.enable(1);
     });
     for(const item of this.lods)if(item.far)item.group.visible=false;
@@ -214,7 +214,10 @@ export class Engine {
     const tidal=coast?TIDE:this.orlo.level+this.orlo.tide;
     const showWater=this.mirror&&c.position.y>tidal&&
       (coast&&Math.abs(c.position.z-this.basin.parent.position.z)<94||oldTown&&outside&&c.position.x>33.7);
-    u.uReflectY.value=showWater?tidal:.022;
+    // Terrazzo is excluded from the mirror layer. Keep the wall plinths
+    // just below the platform too. The low-resolution reflection is filtered
+    // across their contact line and would otherwise sample the city behind it.
+    u.uReflectY.value=showWater?tidal:near.id<2?-.14:.022;
     const showMirror=!coast&&!outside&&this.mirror&&c.position.y>.11&&c.position.y<9.8&&c.position.x>1.2&&c.position.x<34&&STOPS.some(s=>Math.abs(s.z-c.position.z)<47);
     u.uMirror.value=0;
     this.windows(state);

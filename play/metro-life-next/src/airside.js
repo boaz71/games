@@ -1,6 +1,8 @@
 import {HALF,TAU,mix,sides,range,seq,random} from './math.js';
 import {mat,light,steel,chrome,iron,white,black,brass,navy,safety,rubber,red} from './materials.js';
 import {aircraft} from './aircraft.js';
+import {PLAN} from './flow.js';
+const carpetBlue=mat(0x2f4a66,'moquette',.6,.85,.01);
 
 const ground=-2.731;
 const pavement=mat(0xb2b0aa,'cement',9,.864);
@@ -58,7 +60,8 @@ function bridge(e,s,x,z,gate){
   // The bridge telescopes onto the far-side forward cabin door, leaving
   // the aircraft legible from the windows behind the departure seats.
   const k=e.kit(),to=x-32.244;
-  for(const [i,[a,b]] of [[-.377,to*.493],[to*.479,to+.722]].entries()){
+  // at Gate A1 the tunnel stops where the hollow bridge head begins (cabin.js)
+  for(const [i,[a,b]] of [[-.377,to*.493],[to*.479,gate?to-1.21:to+.722]].entries()){
     const w=b-a,mid=(a+b)/2,y=.189+i*.256;
     k.box(frame,mid,y-.149,0,w,.27,2.687);
     k.box(pearl,mid,y+2.688,0,w+.062,.195,2.72);
@@ -75,28 +78,42 @@ function bridge(e,s,x,z,gate){
       k.local(mid,y+.711,tz+.089*d,d>0?0:Math.PI,b=>b.face(e.art.get('airline'),0,0,.004,3.141,.441));
     }
     for(const f of sides) {
-      k.box(iron,mid+.346,ground+1.619,f*.944,.517,3.201,.416);
+      k.box(iron,mid+.346,ground+1.31,f*.944,.517,2.58,.416);   // stops under the tunnel floor
       k.rod(rubber,[mid+.346,ground+.316,f*.772],[mid+.346,ground+.316,f*1.115],.347,13);
       k.box(chrome,mid+.346,ground+.748,f*.982,.781,.187,.618);
     }
   }
-  k.box(pearl,to,1.722,.089,2.417,2.631,2.787,.196);
-  for(let j=0;j<9;j++)k.box(gear,to,1.728,1.488+j*.068,2.292-j*.063,2.577,.047,.019);
-  k.box(white,to,1.686,2.041,1.788,2.344,.174,.074);
-  if(gate)k.face(e.art.get('A1'),to,2.317,1.496,1.333,.525);
+  // the bridge head: at Gate A1 it is hollow and walked into (cabin.js builds it); elsewhere a closed shell
+  if(!gate){
+    k.box(pearl,to,1.722,.089,2.417,2.631,2.787,.196);
+    for(let j=0;j<9;j++)k.box(gear,to,1.728,1.488+j*.068,2.292-j*.063,2.577,.047,.019);
+    k.box(white,to,1.686,2.041,1.788,2.344,.174,.074);
+  }
   k.build('Enclosed passenger bridge',s.parent).position.set(32.244,0,z);
   if(!gate)return;
+  // The glazed connector from the Gate A1 doors to the bridge: walked once the boarding pass is scanned (flow.js).
+  // Its east wall opens where the bridge meets the curtain wall (terminal.js lines the inside of the bridge).
+  const {x0,x1,z0,z1}=PLAN.connector,BZ=PLAN.bridge.z,cz=(z0+z1)/2,len=z1-z0,cx=(x0+x1)/2;
   const corridor=e.kit();
-  corridor.box(frame,29.493,.151,-18.824,5.528,.298,8.021);
-  corridor.box(frame,29.493,3.099,-18.824,5.528,.254,8.021);
-  for(const x of [27.027,31.952]){
-    corridor.box(glass,x,1.655,-18.824,.148,2.887,8.021);
-    for(const dz of [-22.75,-20.785,-19.225,-17.665,-16.105,-14.711])corridor.box(iron,x,1.61,dz,.19,3.147,.099);
-    corridor.box(brass,x,1.018,-18.824,.191,.084,8.024);
+  corridor.box(frame,cx,-.14,cz,x1-x0+.04,.298,len);
+  corridor.box(carpetBlue,cx,.012,cz,x1-x0-.2,.012,len-.2);
+  corridor.box(frame,cx,3.099,cz,x1-x0+.04,.254,len);
+  const glassRun=(x,za,zb)=>{
+    const m=(za+zb)/2,l=zb-za;
+    corridor.box(glass,x,1.655,m,.148,2.887,l);
+    corridor.box(brass,x,1.018,m,.191,.084,l+.003);
+    s.blocks.push({x,z:m,halfX:.1,halfZ:l/2,gate:true,glass:true});
+  };
+  glassRun(x0,z0,z1);
+  glassRun(x1,BZ+1.24,z1);glassRun(x1,z0,BZ-1.24);
+  for(const x of [x0,x1])for(const dz of [-22.75,-20.785,-19.225,-17.665,-16.105,-14.711]){
+    if(x===x1&&Math.abs(dz-BZ)<1.3)continue;
+    corridor.box(iron,x,1.61,dz,.19,3.147,.099);
   }
-  corridor.box(pearl,29.494,1.672,-22.833,5.39,3.133,.232);
+  corridor.box(pearl,cx,1.672,z0-.1,x1-x0+.1,3.133,.232);
+  s.blocks.push({x:cx,z:z0-.1,halfX:(x1-x0)/2,halfZ:.14,gate:true});
+  for(let i=0;i<4;i++)corridor.box(light(0xdff2ff,2.2),cx,2.96,z0+1+i*2.1,1.6,.02,.14);
   corridor.build('A1 · airside connector',s.parent);
-  s.blocks.push({x:29.496,z:-18.864,halfX:2.777,halfZ:4.097,gate:true});
 }
 
 function tower(e,s){

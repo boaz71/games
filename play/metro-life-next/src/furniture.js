@@ -129,7 +129,7 @@ export function bench(e,s,x,z,yaw,count=4,style='central'){
   if(!s.pattern)e.lods.push({group,cutoff:16},{group:far,cutoff:16,far:true});
   else s.pattern.push(group,far);
   const side=Math.abs(Math.sin(yaw))>.5;
-  s.blocks.push({x,z,halfX:side?.34:span/2,halfZ:side?span/2:.34});
+  s.blocks.push({x,z,halfX:side?.34:span/2,halfZ:side?span/2:.34,low:true});
 }
 export function bin(e,s,x,z){
   const k=e.kit();
@@ -144,7 +144,7 @@ export function bin(e,s,x,z){
   k.shade(0,.007,0,1.24,1.1,.7);
   k.shade(0,.008,0,.725,.712,.81);
   k.build('Waste receptacle',s.parent).position.set(x,0,z);
-  s.blocks.push({x,z,r:.25});
+  s.blocks.push({x,z,r:.25,low:true});
 }
 export function kiosk(e,s,x,z){
   const k=e.kit();

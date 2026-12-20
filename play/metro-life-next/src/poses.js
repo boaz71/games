@@ -26,8 +26,14 @@ function limb(out,start,end,a,c){
 }
 function solveKnee(hip,ankle,upper,lower) {
   const a=ankle[1]-hip[1],b=ankle[2]-hip[2],L=Math.hypot(a,b);
-  const d=clamp((upper*upper+L*L-lower*lower)/(2*L),.05,L);
-  const k=Math.sqrt(Math.max(.00002,upper*upper-d*d));
+  // Near extension a rigid two-link solve can flip straight within one
+  // frame. Ease the last few millimetres of reach, then rescale both
+  // segments together so the shoe still lands at its exact contact point.
+  const reach=upper+lower;
+  const gap=reach-L-.0016;
+  const fitted=Math.max(.05,reach-.0016-.5*(gap+Math.sqrt(gap*gap+.009*.009)));
+  const d=(upper*upper+fitted*fitted-lower*lower)*L/(2*fitted*fitted);
+  const k=Math.sqrt(Math.max(.00002,(upper*L/fitted)**2-d*d));
   return [mix(hip[0],ankle[0],.55),hip[1]+(a*d+b*k)/L,hip[2]+(b*d-a*k)/L];
 }
 const fract=n=>n-Math.floor(n);
@@ -40,15 +46,15 @@ const sole={
   7:[[.089,-.066,.226],[.089,-.066,.226]],
   13:[[.075,-.063,.196],[.075,-.063,.196]]
 };
-function gait(phase,stride,weight,id,j) {
+function gait(phase,stride,weight,id,j,stairs=false) {
   // Each stance foot travels backward at the exact speed of the carrier.
   // The heel peels off before the toe. Clearance peaks before mid-swing.
   const f=fract(phase);
   const swing=clamp((f-.57)/.43);
   const roll=weight*(.634*smooth(.443,.622,f)*(1-smooth(.624,.895,f))
       -.151*(1-smooth(0,.119,f)+smooth(.887,1,f)));
-  const lift=weight*Math.sin(Math.PI*Math.pow(swing,.765))**2*.094;
-  const dz=weight*stride*(.285-f+smooth(0,1,swing));
+  const lift=weight*Math.sin(Math.PI*Math.pow(swing,.765))**2*(stairs?.094:.066);
+  const dz=weight*stride*((stairs?.285:.245)-f+smooth(0,1,swing));
   const [height,heel,toe]=sole[id][j];
   const pivot=roll>0?toe:heel;
   const y=height*Math.cos(roll)+pivot*Math.sin(roll)+lift;
@@ -80,7 +86,7 @@ export class Pose{
     if(rig&&!o.still){
       const h=role.hips,side=.021*Math.sin(cycle-.27)*weight,rx=seat?.032:.016;
       const bob=mix(Math.cos(cycle*2-.26),Math.cos(wave*2-.26),blend);
-      const base=seat?.534:h[1]-.002+weight*(-.032*s-.022*bob)-.052*blend;
+      const base=seat?.534:h[1]-.002+weight*(-.019*s-.025*bob)-.052*blend;
       const center=seat?-.019:0;
       const lateral=side+.013*shift*(1-weight);
       const yaw=-.083*swing,roll=.023*Math.sin(cycle+.357)*weight;
@@ -90,7 +96,7 @@ export class Pose{
         const [hip,knee,ankle,tilt]=rig[j],idx=3+j*3,sign=j*2-1;
         const f=gait(phase+j*.5,stride,weight,id,j);
         if(blend>0){
-          const step=gait(steps.phase+j*.5,steps.stride,weight,id,j);
+          const step=gait(steps.phase+j*.5,steps.stride,weight,id,j,true);
           // Place the shoe just behind the tread centre. Lift the toe
           // early so it clears the lip of the next riser.
           const u=fract(steps.phase+j*.5),swing=clamp((u-.57)/.43);
@@ -103,7 +109,10 @@ export class Pose{
         const wide=seat?(id===6?.081:.145):mix(.11,.058,weight);
         foot[0]=wide*sign;foot[1]=f.y;foot[2]=seat?.465:f.z+.035*shift*(1-weight)*sign;
         const top=[lateral+sign*.081,base+sign*.083*roll,center-sign*.081*yaw];
-        const joint=seat?[sign*(id===6?.073:.137),.527,id===6?.375:.403]:solveKnee(top,foot,.445*s,.427*s);
+        // Measure the standing reach from each mesh's hip and ankle.
+        // Equal-height people can have different leg and torso proportions.
+        const reach=h[1]-sole[id][j][0]+.004;
+        const joint=seat?[sign*(id===6?.073:.137),.527,id===6?.375:.403]:solveKnee(top,foot,reach*.51,reach*.49);
         limb(m[idx],hip,knee,top,joint);
         limb(m[idx+1],knee,ankle,joint,foot);
         hinge(m[idx+2],ankle,foot,(seat?0:f.roll)-tilt,sign*.053);

@@ -24,16 +24,18 @@ export function supportHeight(s,x,z){
   }
   return s.ground?.(x,z-s.z)??0;
 }
-function stationClear(s,x,z) {
+// sight: only what stands taller than a person blocks the view (benches, seats, bins and bags marked low do not,
+// nor glass); a door (open()) lets through while it stands open
+export function stationClear(s,x,z,pad=radius,sight=false) {
   const local=z-s.z;
   if(Math.abs(local)>39.38)return false;
   if(s.bounds) {
-    if(!s.bounds(x,local,radius))return false;
+    if(!s.bounds(x,local,pad))return false;
   } else if(x>9.034) {
-    const stair=s.stairs.find(a=>x<a.end-radius&&Math.abs(a.z-local)<a.half-radius-.11);
-    if(!stair||Math.abs(stair.z-local)<radius+.053)return false;
+    const stair=s.stairs.find(a=>x<a.end-pad&&Math.abs(a.z-local)<a.half-pad-.11);
+    if(!stair||Math.abs(stair.z-local)<pad+.053)return false;
   }
-  return s.blocks.every(b=>clearObstacle(x,local,b));
+  return s.blocks.every(b=>sight&&(b.low||b.glass)||b.open?.()||clearObstacle(x,local,b,pad));
 }
 function carClear(train,x,z) {
   if(Math.abs(z)>21.763)return false;
@@ -145,6 +147,7 @@ export class Player {
     if(sim.stopped&&sim.doors>.88&&sim.departure>4.193&&(this.aboard||s.id===sim.stop.id)
         &&gap<(this.aboard?.825:1.34)&&this.x<(this.aboard?2:4.111)&&this.x>-.64) {
       if(doorBusy(this,sim,door))return {label:'Let passengers through',passive:true,action:'yield',door};
+      if(!this.aboard&&this.trip&&!this.trip.canRide())return {label:'Your card is short of the fare · Ticket machine',passive:true,action:'nofare',door};
       return {label:this.aboard?'Step onto '+sim.stop.name:'Board M1',action:'cross',door};
     }
     const items=this.aboard?this.world.train.seats:[...s.items,...s.seats];
@@ -153,12 +156,17 @@ export class Player {
       if(spot.occupied)continue;
       const dx=spot.x-this.x,dz=spot.z-this.z,d=Math.hypot(dx,dz);
       const facing=-(dx*Math.sin(this.yaw)+dz*Math.cos(this.yaw))/(d||.001);
-      const cost=d-.392*facing;
+      // in the cabin the aisle seat stands in front of the window seat: the seat on your boarding pass comes first
+      const cost=d-.392*facing-(spot.cabin&&spot.cabin===this.trip?.flight?.seat&&facing>.3?1:0);
       if((d<(spot.seat?1.387:1.92))&&cost<score&&facing>-.13){
-        const label=spot.seat?'Take a seat':spot.action?.startsWith('merchant')?'Visit '+merchants[Number(spot.action.at(-1))].name:({ticket:'Use ticket machine',info:'Station information',coffee:'Visit Kettle & Co.',lumeCafe:'Read the Caffè Lume menu',folio:'Browse Folio',airportInfo:'Ask for directions',drop0:'Check desk 01',drop1:'Check desk 02',drop2:'Check desk 03',gate:'Check gate A1',flights:'View departures',map:'View network map',heritage:'Read the Old Market plaque'})[spot.action];
+        const label=spot.cabin?(spot.cabin===this.trip?.flight?.seat?'Sit down · seat '+spot.cabin+', yours':'Seat '+spot.cabin):spot.seat?'Take a seat':spot.action?.startsWith('merchant')?'Visit '+merchants[Number(spot.action.at(-1))].name:({ticket:'Use ticket machine',info:'Station information',coffee:'Visit Kettle & Co.',lumeCafe:'Read the Caffè Lume menu',folio:'Browse Folio',airportInfo:'Ask for directions',drop0:'Check in at desk 01',security:'Security check',kiosk:'Self check-in',dutyfree:'Aurelia Duty Free',aircraft:'Step aboard the aircraft',claim:'Baggage claim · belt 1',gate2:'Check gate A2',drop1:'Check desk 02',drop2:'Check desk 03',gate:'Check gate A1',flights:'View departures',map:'View network map',heritage:'Read the Old Market plaque'})[spot.action];
         best={label,action:spot.seat?'sit':spot.action,spot};score=cost;
       }
     }
+    // a regular, when the player looks at them rather than at a seat or a counter
+    const rs=this.world.residents;
+    const near=rs?.near(this.x,this.aboard?this.z+sim.z:this.z,this.yaw);
+    if(near&&near.cost<score)return {label:'Talk to '+rs.info(near).name.split(' ')[0],action:'talk',resident:near};
     return best;
   }
   interact(sim,callback){
@@ -173,10 +181,11 @@ export class Player {
       const fwd=spot.yaw+Math.PI;
       this.animate(spot.x,spot.z,fwd,1.181,true,sim);
     }else if(hint.action==='cross'){
+      if(!this.aboard)this.trip?.ride();          // the card taps at the doorway
       this.transitionHeight=1.652;
       this.transition={kind:'cross',elapsed:0,aboard:this.aboard,door:hint.door,from:{...this.position(sim)},duration:stepDuration(this.aboard)};
       this.vx=this.vz=0;
-    }else callback?.(hint.action);
+    }else callback?.(hint.action,hint);
     return true;
   }
   animate(x,z,yaw,y,seated,sim){

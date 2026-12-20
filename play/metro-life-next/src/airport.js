@@ -5,6 +5,8 @@ import {STOPS} from './timetable.js';
 import {hanging,platformFloor,lightbox} from './station.js';
 import {bench,bin,kiosk,equipment,publicClock} from './furniture.js';
 import {escalators} from './escalator.js';
+import {terminal} from './terminal.js';
+import {flow,PLAN} from './flow.js';
 import {concourse} from './concourse.js';
 import {kettle} from './kettle.js';
 import {airside} from './airside.js';
@@ -87,7 +89,7 @@ function railHall(e,s){
   publicClock(e,s,6.025,3.357,16.41);
   for(const z of [-31,-15.534,1.46,17.407,32.411])bench(e,s,8.176,z,-HALF,4,'airport');
   for(const z of [-33.04,-17.711,3.381,19.454,34.525])bin(e,s,8.15,z);
-  for(const z of [-21.767,-5.917,9.006,28.811]){
+  for(const z of [-12.9,-5.917,9.006,28.811]){   // (-21.8 moved clear of the arrivals exit)
     const b=e.kit();
     b.box(frame,0,1.21,0,.374,2.42,1.539,.038);
     b.box(satin,0,.13,0,.477,.26,1.636,.016);
@@ -98,7 +100,7 @@ function railHall(e,s){
     lightbox(e,p,'poster5',9.215,1.346,z,HALF,1.184,1.866);
     s.items.push({x:8.685,z:s.z+z,action:'map'});
   }
-  for(const z of [-19.979,7.314,30.344]){
+  for(const z of [-27.6,7.314,30.344]){        // (-20 moved clear of the arrivals exit)
     kiosk(e,s,8.907,z);
   }
   for(const z of [-10.05,22.33]){
@@ -140,14 +142,20 @@ function lounge(e,s){
   }
   slat.build('Maple soffit baffles',p,baffles);
   const grid=e.kit(),bays=seq(-38.4,38.4,3.2),top=canopyAt(Xwall);
+  // rails along the curtain wall; below the door head they stop either side of the jet bridge doorway
+  const BZ=PLAN.bridge.z,gap=[BZ-1.24,BZ+1.24];
+  const run=(m,x,y,w,h,d)=>{
+    if(y>3.45)return base.box(m,x,y,0,w,h,d);
+    for(const [a,b] of [[-d/2,gap[0]],[gap[1],d/2]])base.box(m,x,y,(a+b)/2,w,h,b-a);
+  };
   for(const y of [.178,2.491,5.034,7.534,top-.122]){
-    base.box(frame,Xwall-.01,y,0,.143,.098,80);
-    base.box(satin,Xwall-.091,y,0,.028,.026,80);
+    run(frame,Xwall-.01,y,.143,.098,80);
+    run(satin,Xwall-.091,y,.028,.026,80);
   }
-  base.box(frame,Xwall-.013,.121,0,.306,.239,80);
-  base.box(steel,Xwall-.021,.261,0,.331,.051,80);
+  run(frame,Xwall-.013,.121,.306,.239,80);
+  run(steel,Xwall-.021,.261,.331,.051,80);
   base.box(iron,Xwall-.153,top-.068,0,.371,.247,80);
-  for(const y of [1.076,1.155])base.box(white,Xwall-.05,y,0,.019,.019,80);
+  for(const y of [1.076,1.155])run(white,Xwall-.05,y,.019,.019,80);
   grid.box(frame,Xwall-.035,top/2,-1.6,.245,top,.084);
   grid.box(iron,Xwall-.177,top/2,-1.6,.056,top,.111);
   grid.box(satin,Xwall-.203,top/2,-1.6,.01,top,.03);
@@ -157,7 +165,13 @@ function lounge(e,s){
     grid.box(steel,Xwall-.174,y,-1.6,.077,.193,.19,.011);
     for(const d of sides)grid.rod(iron,[Xwall-.208,y+.057*d,-1.6],[Xwall-.222,y+.057*d,-1.6],.015,6);
   }
-  grid.build('Airfield curtain wall',p,bays.map(z=>[0,0,z]));
+  const door=-22.4;                       // the bay the jet bridge comes through: glass only above the door head
+  grid.build('Airfield curtain wall',p,bays.filter(z=>Math.abs(z-door)>.1).map(z=>[0,0,z]));
+  const open=e.kit();
+  open.box(frame,Xwall-.035,top/2,door-1.6,.245,top,.084);
+  open.box(iron,Xwall-.177,top/2,door-1.6,.056,top,.111);
+  open.local(Xwall,(top+3.42)/2,door,-HALF,q=>q.face(curtain,0,0,0,3.2,top-3.42));
+  open.build('Airfield curtain wall · bridge bay',p);
   for(const f of sides){
     const z=39.89*f;
     base.local(21,0,z,f>0?Math.PI:0,b=>{
@@ -248,7 +262,7 @@ function signage(e,s){
   hanging(e,p,26.844,3.832,-10.384,2.582,1.031,'A1',canopyAt,frame);
   hanging(e,p,19.577,3.67,-19.176,3.823,.677,'checkin',canopyAt,frame);
   hanging(e,p,24.667,3.692,20.3,3.394,.78,'A1-side',canopyAt,frame);
-  for(const [x,z,a] of [[12.13,18.324,-HALF],[12.131,-5.417,-HALF],[18.37,-7.915,.17],[17.117,17.934,Math.PI]]){
+  for(const [x,z,a] of [[12.131,-5.417,-HALF],[18.37,-7.915,.17]]){
     const k=e.kit();
     k.box(frame,0,1.656,0,2.829,2.018,.294,.061);
     for(const f of sides){
@@ -306,14 +320,15 @@ function gate(e,s){
     leaf.children.forEach(q=>q.userData.moving=true);
     s.motion.push(t=>{
       const time=((t%246)+246)%246;
-      const open=smooth(162.4,164.36,time)*(1-smooth(168.16,169.811,time));
+      const open=Math.max(smooth(162.4,164.36,time)*(1-smooth(168.16,169.811,time)),leaf.userData.boarded=mix(leaf.userData.boarded||0,flow.boarded||flow.arriving?1:0,.08));
       leaf.position.x=29.428+d*(.91+.761*open);
     });
     b.box(cove,d*.99,2.66,.223,1.307,.042,.021);
   }
 
   b.build('Jet bridge entrance',p).position.set(29.428,0,-14.861);
-  s.blocks.push({x:29.428,z:-14.861,halfX:2.151,halfZ:.379,gate:true});
+  s.blocks.push({x:29.428,z:-14.861,halfX:1.75,halfZ:.379,gate:true,open:()=>flow.boarded||flow.arriving});
+  for(const d of sides)s.blocks.push({x:29.428+d*1.963,z:-14.861,halfX:.2,halfZ:.36,gate:true});
   s.items.push({x:29.429,z:s.z-14.469,action:'gate'});
   const poles=e.kit();
   for(const x of [23.28,27.732,30.642]){
@@ -332,7 +347,7 @@ export function airport(e,world){
   const s={...stop,parent,blocks:[],seats:[],items:[],stairs:[],clocks:[],motion:[],probeX:20.88};
   s.bounds=(x,z,r)=>x<Xwall-.212-r;
   atmosphere(e,s);
-  railHall(e,s);lounge(e,s);treeColumns(e,s);signage(e,s);seating(e,s);gate(e,s);airside(e,s);kettle(e,s);escalators(e,s);concourse(e,s);
+  railHall(e,s);lounge(e,s);treeColumns(e,s);signage(e,s);seating(e,s);gate(e,s);airside(e,s);kettle(e,s);escalators(e,s);concourse(e,s);terminal(e,s);
   world.stations.push(s);
   return s;
 }

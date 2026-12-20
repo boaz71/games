@@ -96,10 +96,13 @@ export function traveller(world,lib,id,options,start,end){
     const p=plan(time);
     return p&&{x:p.sample.x,z:p.sample.z+(p.at?.z??trainZ)};
   };
+  a.resident=options.resident;a.dest=end.id;
   a.tick=(sim,avoid)=>{
     const p=plan(sim.t);
     a.actor.visible=!!p;
     if(!p)return;
+    // (where they are, for the regulars: residents.js)
+    a.on=p.at?p.at.id:null;if(!p.at)a.rode=true;else if(p.at===from)a.rode=false;
     if(p.at)onFoot(a,p.at,sim.t,p.sample,avoid);
     else ride(a,sim,p.sample);
   };

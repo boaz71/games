@@ -1,6 +1,10 @@
 import {merchants} from './market-guide.js';
 import {presets} from './renderer.js';
-import {STOPS, clockAt, boardAt} from './timetable.js';
+import {STOPS, clockAt, boardAt, nearestDoor, DOOR_WIDTH} from './timetable.js';
+const SIDE=1.464;                    // the platform side of the car (player.js sill)
+import {MISSIONS,FARE,DAY_PASS,PRICES,DUTY_FREE} from './trip.js';
+import {TOPICS,REGULARS} from './residents.js';
+import {stationClear} from './player.js';
 
 const glyphs = {
   play:'<path fill="currentColor" stroke="none" d="M7 4 20 12 7 20Z"/>',
@@ -21,7 +25,7 @@ const lineName='<span class="m1">M1</span><span>Airport Line</span>';
 import { gateAt,flightsAt } from './departures.js';
 const nav='<div class="brand"><img src="assets/roundel.svg" alt="">Aurelia <i></i> Metro</div>';
 const helpList=[
-  ['W A S D','Walk'],['Mouse','Look around'],['Shift','Run'],['E','Board, sit or interact'],['V','Front view on board'],['F','Free camera'],['Space / Q','Rise or descend in free camera'],['T','Line guide'],['C','Cinematic tour'],['H','Hide interface'],['M','Mute sound'],['P','Frame rate'],['Esc','Pause or return']
+  ['W A S D','Walk'],['Mouse','Look around'],['Shift','Run'],['E','Board, sit or interact'],['V','Front view on board'],['F','Free camera'],['Space / Q','Rise or descend in free camera'],['T','Line guide'],['J','Missions'],['C','Cinematic tour'],['H','Hide interface'],['M','Mute sound'],['P','Frame rate'],['Esc','Pause or return']
 ];
 
 const $=id=>document.getElementById(id);
@@ -35,6 +39,10 @@ export function readSettings(gpu) {
     }
   }catch{}
   return defaults;
+}
+function pass(g){
+  const fl=g.trip.flight;if(!fl)return '';
+  return '<div class="ticket"><strong>'+fl.city+'</strong><span>'+fl.code+' &nbsp; · &nbsp; seat '+fl.seat+' &nbsp; · &nbsp; '+fl.time+'</span><small>BOARDING PASS &nbsp; / &nbsp; Gate '+fl.gate+' &nbsp; / &nbsp; '+({checked:'checked in',screened:'security cleared',boarded:'boarded'})[fl.stage]+'</small></div>';
 }
 export class Interface{
   constructor(game){
@@ -56,8 +64,10 @@ export class Interface{
       </div>
       <div id="hud" hidden>
         <div id="station" class="glass"></div>
+        <div id="wallet" class="glass"></div>
         <div id="quick" class="glass"><kbd>WASD</kbd> Walk <i></i> <span>Mouse to look</span> <i></i> <kbd>E</kbd> Interact <i></i> <kbd>Esc</kbd> Menu</div>
         <div id="dot"></div>
+        <div id="tags"></div>
         <div id="context" class="glass" hidden></div>
         <div id="caption" hidden></div>
         <div id="message" class="glass" hidden></div>
@@ -123,8 +133,8 @@ export class Interface{
       title=key==='ticket'?'Travel card':'Airport Line';
       const countdown=board.here?'Boarding now':g.player.aboard&&!g.sim.stopped?'Next stop · '+g.sim.next.name:'Next train in '+Math.floor(board.remaining/60)+':'+String(board.remaining%60).padStart(2,'0');
       body=`<div class="board-info"><b class="m1">M1</b> ${g.player.aboard?STOPS[g.sim.routeEnd].name:board.destination.name}<small>${countdown}</small></div>${line}`;
-      if(key==='ticket')body+=`<div class="ticket"><strong>City Pass</strong><span>Aurelia Metro</span><small>Day ticket &nbsp; / &nbsp; All zones</small></div>
-      <p>A complimentary pass for travel on the M1. You can also board without a ticket.</p>${btn('pass',g.pass?'Pass collected':'Take free pass',true)}`;
+      if(key==='ticket')body+=`<div class="ticket"><strong>Travel card · ${g.trip.money()}</strong><span>Aurelia Metro</span><small>${g.trip.dayPass?'Day pass &nbsp; / &nbsp; All zones':'Pay as you go &nbsp; / &nbsp; '+FARE.toFixed(2)+' a ride'}</small></div>
+      <p>${g.trip.dayPass?'Your day pass covers every ride today.':'Your card taps at the train doors: each ride costs '+FARE.toFixed(2)+'. A day pass covers every ride today.'}</p>${btn('pass',g.trip.dayPass?'Day pass on your card':'Buy a day pass · '+DAY_PASS.toFixed(2),true)}`;
       else body+=`<p>Follow the yellow paving to the M1. Walk through open doors or press E near a doorway. Face a free seat to sit down.</p>
       ${g.player.aboard?'<p>Press V to look out of the front window. Press V again to return to your place.</p>':''}
       ${!g.player.aboard&&id===0?g.player.onStreet?
@@ -134,9 +144,57 @@ export class Interface{
         '<p>Look for the two blue M1 signs beside the stalls to return to Old Market. Cross the arched bridge for the opposite quay.</p>':
         '<p>Both exits opposite the train lead to Market Square. Walk up the stairs, then continue past the stalls to Via Orlo and the canal.</p>':''}
       ${g.pass?'<div class="where">CITY PASS &nbsp; · &nbsp; ALL ZONES</div>':''}
+      ${g.world.residents?'<h3>Regulars now</h3><p>'+g.world.residents.people.map(a=>'<b>'+g.world.residents.info(a).name+'</b> · '+g.world.residents.where(a)).join('<br>')+'</p>':''}
+      ${Object.keys(g.trip.friends).length?'<h3>Friends on the line</h3><p>'+Object.entries(g.trip.friends).map(([k,v])=>'<b>'+REGULARS[k].name+'</b> · '+'♥'.repeat(v.length)+'♡'.repeat(TOPICS.length-v.length)).join('<br>')+'</p>':''}
+      ${g.trip.gifts.length?'<h3>Gifts</h3><p>'+g.trip.gifts.join('<br>')+(g.trip.voucher?'<br><i>The coffee voucher is still unused</i>':'')+'</p>':''}
       ${g.marketVisits.size?'<h3>Market Square</h3><p>'+[...g.marketVisits].map(i=>merchants[i].item+' · '+merchants[i].name).join('<br>')+'</p>':''}
       ${g.guidebook?btn('folio','Read the Folio guide'):''}
       ${g.player.aboard||board.here?'':btn('wait','Wait for next train')}${btn('back','Return',true)}`;
+    }else if(key==='dutyfree'){
+      title='Aurelia Duty Free';
+      body='<div class="where">AIRSIDE &nbsp; / &nbsp; AFTER SECURITY</div><p>Spirits and wine along the wall, perfume at the mirrored counters, chocolates and travel goods on the oak shelves.</p>'+
+        DUTY_FREE.map((it,i)=>'<h3>'+it.name+' · '+it.price.toFixed(2)+'</h3><p>'+it.note+'</p>'+btn('dfs'+i,'Buy · '+g.trip.money(it.price))).join('')+btn('back','Return',true);
+    }else if(key==='aircraft'){
+      const fl=g.trip.flight;
+      title=fl?'Welcome aboard':'Aircraft door';
+      body=!fl||fl.stage!=='boarded'?'<p>The cabin crew check every boarding pass at the door.</p>'+btn('back','Return',true):
+        g.seated?'<div class="ticket"><strong>'+fl.city+'</strong><span>'+fl.code+' &nbsp; · &nbsp; seat '+fl.seat+'</span><small>DOORS CLOSED &nbsp; / &nbsp; PUSHBACK</small></div><p>The door thumps shut. The engines spool up, the terminal slides past the window, and the lights of the M1 viaduct fall behind as you climb over the Lume.</p>'+btn('land','A day in '+fl.city+' · fly back to Aurelia',true)+btn('newflight','Back to the terminal'):
+        '<div class="ticket"><strong>'+fl.city+'</strong><span>'+fl.code+' &nbsp; · &nbsp; seat '+fl.seat+'</span><small>AURELIA AIR &nbsp; / &nbsp; doors close at '+fl.time+'</small></div>'+
+        '<p>“Good evening, welcome aboard. Row '+parseInt(fl.seat)+' is down the aisle; '+fl.seat+' is on your '+(/[AC]$/.test(fl.seat)?'right':'left')+' as you walk back, '+(/[AF]$/.test(fl.seat)?'by the window':'on the aisle')+'.” The cabin smells of coffee. Find your seat and sit down (E).</p>'+
+        btn('back','Find my seat',true)+btn('newflight','Back to the terminal');
+    }else if(key==='claim'){
+      const ar=g.trip.arrival;
+      title='Baggage claim';
+      body='<div class="where">BELT 1 &nbsp; / &nbsp; ARRIVALS</div>'+(ar?
+        '<div class="ticket"><strong>'+ar.from+' → Aurelia</strong><span>'+ar.code+' &nbsp; · &nbsp; belt 1</span><small>BAGGAGE ON THE BELT</small></div><p>Your suitcase is the dark red one with the yellow tag, riding round with the others.</p>'+btn('takebag','Lift your suitcase off the belt',true)+btn('back','Wait')
+        :'<p>Belt 1 is delivering bags from AU 205 from Liora. Nothing for you yet: fly somewhere first.</p>'+btn('back','Return',true));
+    }else if(key==='gate2'){
+      const f=flightsAt(g.sim.t).find(q=>q.gate==='A2');
+      title='Gate A2';
+      body='<div class="board-info"><b class="m1">A2</b> '+f.code+'<small>'+f.time+' &middot; '+f.status+'</small></div><h3>'+f.city+'</h3><p>A bus gate: when the flight is called, the glass doors open and the bus takes you across the apron to the aircraft. Today it is checked in at the airline desks only.</p>'+btn('back','Return',true);
+    }else if(key==='security'){
+      const fl=g.trip.flight;
+      title='Security';
+      body='<div class="where">LANES 1 &nbsp; · &nbsp; 2 &nbsp; / &nbsp; GATE A1</div>'+(
+        !fl?'<p>Boarding pass, please. Check in at desk 01 first, by the bookshop.</p>'+btn('back','Return',true):
+        fl.stage!=='checked'?'<p>You have already been screened. Gate A1 is beside the glass wall.</p>'+btn('back','Return',true):
+        g.coffee?pass(g)+'<p>No liquids over 100 ml through the arch. Your coffee from Kettle &amp; Co. has to stay here.</p>'+btn('drink','Finish the coffee',true)+btn('back','Return'):
+        pass(g)+'<p>Coat and phone into a grey tray, the tray onto the rollers. Then walk through the arch when the lamp turns green.</p>'+btn('screen','Put your things in a tray and walk through',true)+btn('back','Return'));
+    }else if(key==='talk'&&g.talking){
+      const {who,line,times,a,id,answer}=g.talking;
+      const heard=g.trip.friends[id]||[],n=heard.length;
+      title=who.name;
+      body='<div class="where">'+who.role.toUpperCase()+' &nbsp; / &nbsp; LIVES BY '+who.home.toUpperCase()+'</div>'+
+        '<div class="friendship">'+'♥'.repeat(n)+'♡'.repeat(TOPICS.length-n)+'<small>'+(n>=TOPICS.length?'Friends':n?'Getting to know each other':'Strangers')+'</small></div>'+
+        '<blockquote class="said">“'+(answer?answer.line:line)+'”</blockquote>'+
+        (answer?.gift?'<div class="ticket"><strong>'+answer.gift.name+'</strong><span>'+answer.gift.text+'</span><small>A GIFT FROM '+who.name.split(' ')[0].toUpperCase()+' &nbsp; / &nbsp; SAVED IN YOUR LINE GUIDE</small></div>':'')+
+        (answer?'':'<p>'+g.world.residents.where(a)+'.'+(times>1?' You have talked '+times+' times today.':' The first time today.')+'</p>')+
+        TOPICS.map(([t,label])=>btn('ask-'+t,(heard.includes(t)?'✓ ':'')+label)).join('')+btn('back','Goodbye',true);
+    }else if(key==='missions'){
+      title='Missions';
+      body='<div class="where">YOUR TRIP &nbsp; / &nbsp; '+g.trip.points+' POINTS &nbsp; / &nbsp; CARD '+g.trip.money()+'</div><div class="missions">'+
+        MISSIONS.map(m=>'<div class="mission'+(g.trip.done.has(m.id)?' done':'')+'"><span>'+(g.trip.done.has(m.id)?'✓':'○')+'</span><strong>'+m.text+'</strong><small>'+m.pts+'</small></div>').join('')+
+        '</div><p>Each mission done puts 3.00 back on your card. Your trip is kept on this browser.</p>'+btn('back','Return',true)+btn('newtrip','Start a new trip');
     }else if(key==='help'){
       title='Controls';body=controls+'<p>Click the scene to capture the mouse. You can also hold the left mouse button and drag to look around.</p>'+btn('back','Return',true);
     }else if(key==='flights'){
@@ -157,15 +215,15 @@ export class Interface{
         '<div class="city-book"><strong>The glasshouse</strong><small>Chapter 1 &nbsp; / &nbsp; Across the Lume</small></div>'+
         '<p>For years the last ferry of the evening waited for a lantern in the conservatory. Its keeper crossed the water after closing the glass roof by hand.</p>'+
         '<p>Look out on the platform side of the train between Old Market and the airport. The three copper domes catch the last of the light.</p>'+
-        btn('take-guide',g.guidebook?'Back to the journey':'Keep a copy',true);
+        btn('take-guide',g.guidebook?'Back to the journey':'Buy a copy · '+PRICES.guide.toFixed(2),true);
     }else if(['drop0','drop1','drop2'].includes(key)){
       const desk=Number(key.at(-1)),gate=['A1','A3','A4'][desk];
       const f=flightsAt(g.sim.t).find(q=>q.gate===gate);
       title='Desk 0'+(desk+1);
       body='<div class="where">AURELIA AIR &nbsp; / &nbsp; BAG DROP</div>'+
         '<div class="ticket"><strong>'+f.city+'</strong><span>'+f.code+' &nbsp; · &nbsp; '+f.time+'</span><small>Gate '+gate+' &nbsp; / &nbsp; '+f.status+'</small></div>'+
-        '<p>'+(desk===0?'Gate A1 is beside the glass wall, just beyond Kettle &amp; Co.':'Only the A1 lounge is open for exploration on this concourse.')+'</p>'+
-        btn('flights','All departures')+btn('back','Return',true);
+        (desk===0?pass(g)||'<p>Check in here for this flight. Your bag goes on the belt; you keep your boarding pass. Then the security lanes across the hall, Duty Free, and Gate A1 by the airfield windows.</p>'+btn('checkin','Check in for '+f.code,true):'<p>Only the A1 lounge is open for exploration on this concourse. Desk 01 checks in for it.</p>')+
+        btn('flights','All departures')+btn('back','Return',desk!==0||!!g.trip.flight);
     }else if(key==='heritage'){
       title='Old Market';
       body='<div class="where">AURELIA WALKS &nbsp; / &nbsp; 1908 &ndash; 2025</div>'+
@@ -177,30 +235,100 @@ export class Interface{
       title=shop.name;
       body='<div class="where">MARKET SQUARE &nbsp; / &nbsp; '+shop.craft.toUpperCase()+'</div>'+
         '<h3>'+shop.item+'</h3><p>'+shop.note+'</p>'+
-        (g.marketVisits.has(index)?'<p>Saved in your line guide. Press T to read it on your journey.</p>':btn('sample'+index,shop.action+' · Free',true))+
+        (g.marketVisits.has(index)?'<p>Saved in your line guide. Press T to read it on your journey.</p>':btn('sample'+index,shop.action+' · '+g.trip.money(g.trip.stallPrice(index)),true))+
         btn('back','Back to the market',g.marketVisits.has(index));
     }else if(key==='lumeCafe'){
       title='Caffè Lume';
       body='<div class="where">CIVIC GARDENS &nbsp; · &nbsp; SINCE 1932</div>'+
         '<p>Our café opened on the morning the Meridian fountain first ran. The sun still reaches the terrace just in time for the afternoon espresso.</p>'+
         '<h3>Affogato della casa</h3><p>Vanilla gelato, espresso and a little candied lemon. Find a seat under the striped umbrellas.</p>'+
-        btn('coffee-take',g.coffee?'Back to the square':'Try the house espresso',true);
+        btn('coffee-take',g.coffee?'Another espresso · '+PRICES.lume.toFixed(2):'Try the house espresso · '+PRICES.lume.toFixed(2),true);
     }else if(key==='gate'||key==='coffee'){
       title=key==='gate'?'Gate A1':'Kettle & Co.';
       const f=gateAt(g.sim.t);
-      body=key==='gate'?'<div class="board-info"><b class="m1">A1</b> '+f.code+'<small>'+f.time+' &middot; '+f.status+'</small></div><h3>'+f.city+'</h3><p>The departure lounge is open. Aircraft boarding is outside the playable area.</p>'+btn('back','Return',true):
-       '<p>Our house espresso, a little hot milk and a view over the airfield.</p>'+btn('coffee-take',g.coffee?'Enjoy your coffee':'Take a complimentary coffee',true);
+      const fl=g.trip.flight;
+      body=key==='gate'?'<div class="board-info"><b class="m1">A1</b> '+f.code+'<small>'+f.time+' &middot; '+f.status+'</small></div><h3>'+f.city+'</h3>'+(
+        !fl?'<p>Boarding pass, please. Check in at desk 01 and go through security first.</p>'+btn('back','Return',true):
+        fl.stage==='checked'?pass(g)+'<p>You have not been through security yet. The lanes run across the hall, just south of the check-in desks.</p>'+btn('back','Return',true):
+        fl.stage==='screened'?pass(g)+'<p>Your boarding pass is scanned at the gate. The bridge leads to the aircraft at stand A1.</p>'+btn('board','Board '+fl.code+' to '+fl.city,true)+btn('back','Not yet'):
+        pass(g)+'<p>Your pass has been scanned. The doors behind the desk are open: walk through the connector and down the jet bridge to the aircraft door.</p>'+btn('back','Return',true)):
+       '<p>Our house espresso, a little hot milk and a view over the airfield.</p>'+btn('coffee-take',(g.coffee?'Another coffee · ':'Buy a coffee · ')+PRICES.coffee.toFixed(2),true);
     }else{
       title='Paused';
       body=`<div class="where">${lineName}<i></i>${location}</div>
         ${btn('back','Resume',true)}
-        ${btn('guide','Line guide')}${btn('settings','Settings')}${btn('help','Controls')}${btn('tour','Watch tour')}
+        ${btn('guide','Line guide')}${btn('missions','Missions')}${btn('settings','Settings')}${btn('help','Controls')}${btn('tour','Watch tour')}
         ${!g.player.aboard&&!board.here?btn('wait','Wait for next train'):''}
         ${btn('locations','Choose starting point')}${btn('restart','Return to Central Plaza')}
         <div class="setting-actions">${round('mute','Sound','sound')}${round('fullscreen','Fullscreen','full')}</div>`;
     }
     $('sheet').innerHTML=`<div class="sheet-head">${nav}${round('back','Back','close')}</div><h2 id="sheet-title">${title}</h2>${body}`;
     $('sheet').dataset.section=key;$('sheet').scrollTop=0;this.refresh();
+  }
+  // A name over each regular within a few metres, so they can be told apart from the other passengers.
+  nameTags(off){
+    const g=this.game,rs=g.world.residents,box=$('tags');
+    if(!rs)return;
+    if(!this.tags){
+      this.tags=rs.people.map(a=>{
+        const el=document.createElement('div');el.className='tag';
+        const who=rs.info(a);el.innerHTML='<b>'+who.name+'</b><small>'+who.role+'</small>';
+        box.appendChild(el);return el;
+      });
+      this.tagV=new (g.engine.camera.position.constructor)();
+    }
+    const c=g.engine.camera,v=this.tagV,W=innerWidth,H=innerHeight;
+    rs.people.forEach((a,i)=>{
+      const el=this.tags[i];
+      let show=!off&&g.mode==='play'&&a.actor.visible;
+      if(show){
+        a.actor.getWorldPosition(v);
+        const d=v.distanceTo(c.position);
+        show=d<12&&this.inSight(v,a);
+        v.y+=a.on==null&&a.resident==='ilse'?1.38:1.84;
+        v.project(c);
+        show=show&&v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;
+        if(show){
+          el.style.transform='translate('+((v.x+1)/2*W).toFixed(1)+'px,'+((1-v.y)/2*H).toFixed(1)+'px) translate(-50%,-100%)';
+          el.style.opacity=Math.min(1,(12-d)/3).toFixed(2);
+        }
+      }
+      el.hidden=!show;
+    });
+  }
+  // Is the regular at v in plain sight? The walls, pillars and counters of the station (its walking plan) stand
+  // between them and the player along the floor; a different level (street above, platform below) hides them too.
+  // A riding regular is inside the carriage; the car's sides, with their doors, and the walls at the car ends
+  // (the gangways at +/-8 m) stand between the inside and the platform.
+  inSight(v,a=null){
+    const g=this.game,p=g.player,sim=g.sim;
+    if(Math.abs(v.y-p.elevation)>2.5)return false;
+    const from=p.position(sim),dx=v.x-from.x,dz=v.z-from.z,d=Math.hypot(dx,dz);
+    const inside=a?a.on==null:v.x<1.46;
+    if(p.aboard!==inside){
+      // through the side of the car: only through a door that stands open
+      if(Math.abs(dx)<1e-4)return false;
+      const t=(SIDE-from.x)/dx,zc=from.z+dz*t,rel=zc-sim.z;
+      if(t<0||t>1)return false;
+      if(!(sim.stopped&&sim.doors>.5&&Math.abs(rel-nearestDoor(rel))<DOOR_WIDTH*.5*sim.doors-.05))return false;
+    }else if(inside){
+      // both aboard: the end walls between cars, except the gangway opening
+      const z0=from.z-sim.z,z1=v.z-sim.z;
+      for(const end of [-8,8]){
+        if((z0-end)*(z1-end)>=0)continue;
+        const x=from.x+dx*(end-z0)/(z1-z0);
+        if(Math.abs(x)>.301)return false;
+      }
+      return true;
+    }
+    // on the platform floor: walls, pillars and counters of the station plan
+    const s=g.world.stations[p.aboard?sim.stop.id:p.stationId];
+    for(let t=.45;t<d-.7;t+=.2){
+      const x=from.x+dx*t/d,z=from.z+dz*t/d;
+      if(x<1.53)continue;
+      if(!stationClear(s,x,z,.01,true))return false;
+    }
+    return true;
   }
   toast(text,ms=2400) {
     const el=$('message');el.textContent=text;el.hidden=false;this.msgUntil=performance.now()+ms;
@@ -226,6 +354,10 @@ export class Interface{
     $('message').hidden=!(now<this.msgUntil)||tour;
     $('quick').hidden=tour||!!str||!(now<this.tutorialUntil);
     $('station').hidden=tour||!(now<this.stationUntil);
+    $('wallet').hidden=tour;
+    this.nameTags(tour);
+    const fl=g.trip.flight,w=g.trip.money()+(g.trip.dayPass?' · day pass':'')+' · '+g.trip.points+' pts'+(fl?' · '+fl.code+' '+({checked:'checked in',screened:'cleared, Gate A1',boarded:'on board'})[fl.stage]:'')+(g.trip.arrival?' · '+g.trip.arrival.code+' landed, bag on belt 1':'');
+    if(this.walletText!==w){$('wallet').innerHTML='<span>Card</span> '+w;this.walletText=w}
     $('caption').hidden=!g.settings.captions||!(now<this.capUntil)||!tour&&g.player.onStreet;
     if(tour){
       $('tour-progress').style.transform='scaleX('+(g.tourTime/g.tourDuration)+')';

@@ -59,8 +59,31 @@ vec3 terminalLight(vec3 p,vec3 n,vec3 flatN,vec3 R,float rough,float nv,float pu
   float nl=sat(dot(n,uSun));
   vec3 warm=vec3(1.,.639,.337);
   vec3 sunlightColor=vec3(1.,.694,.387);
+  // Inside the jet bridge and the aircraft cabin at stand A1 (cabin.js): their own lamps and shade, not the sky.
+  // The cabin is found in the aircraft's coordinates (placed at 44.67, -17.979, turned .131 rad).
+  float bz=z+22.076;
+  vec2 aq=vec2(p.x-44.67,z+17.979);
+  float lx=aq.x*.99143-aq.y*.13063,lz=aq.x*.13063+aq.y*.99143;
+  float inCabin=step(3.8,lx)*step(lx,29.)*step(abs(lz),2.05)*step(.3,p.y)*step(p.y,3.2);
+  float inTube=step(32.2,p.x)*step(p.x,50.4)*step(-1.45,bz)*step(bz,1.6)*step(-.05,p.y)*step(p.y,3.15);
   vec3 lit;
-  if(outside){
+  if(inCabin+inTube>.5){
+    vec3 room=vec3(.085,.075,.066)*(.75+.5*high);
+    if(inCabin>.5){
+      float rx=repeatD(-lx,1.58);
+      vec3 d=vec3(rx,2.69-p.y,-lz);
+      room+=strip(n,R,vec3(d.x*.99143+d.z*.13063,d.y,-d.x*.13063+d.z*.99143),vec3(1.,.93,.82)*1.35,rough,sheen);
+      vec3 wl=vec3(rx,2.03-p.y,1.13-lz),wr=vec3(rx,2.03-p.y,-1.13-lz);
+      room+=strip(n,R,vec3(wl.x*.99143+wl.z*.13063,wl.y,-wl.x*.13063+wl.z*.99143),vec3(1.,.8,.55)*.75,rough,sheen);
+      room+=strip(n,R,vec3(wr.x*.99143+wr.z*.13063,wr.y,-wr.x*.13063+wr.z*.99143),vec3(1.,.8,.55)*.75,rough,sheen);
+      ao*=mix(.55,1.,smoothstep(.72,1.25,p.y));
+    }else{
+      room+=strip(n,R,vec3(repeatD(p.x-32.95,1.5),2.72-p.y,-bz),vec3(1.,.9,.76)*1.25,rough,sheen);
+      room+=sunlightColor*nl*sunlight*1.6;
+      ao*=mix(.6,1.,smoothstep(.2,.9,p.y));
+    }
+    lit=room;
+  }else if(outside){
     lit=vec3(.216,.253,.321)+vec3(.272,.376,.532)*high;
     lit+=vec3(.169,.138,.116)*(1.-high);
     lit+=vec3(1.,.711,.421)*nl*sunlight*2.814;

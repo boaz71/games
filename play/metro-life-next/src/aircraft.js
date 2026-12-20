@@ -23,6 +23,9 @@ const sections=[
   [31,4.361,2.037,2.132],[34,4.55,1.964,1.953],
   [36.631,4.759,1.512,1.557],[39.516,5.019,.608,.683],[41.662,5.33,.175,.193]
 ];
+// The forward left door (x 4.759, -z side) stands open at stand A1: the skin leaves a gap there (cabin.js builds
+// the cabin behind it); the other aircraft get a dark plug in the gap (aircraft() below).
+export const DOOR_GAP={x0:4.27,x1:5.25,a0:4.30,a1:5.25};
 function section(x){
   const i=Math.min(sections.length-2,Math.max(0,sections.findLastIndex(a=>a[0]<=x)));
   const a=sections[Math.max(0,i-1)],b=sections[i],c=sections[i+1],d=sections[Math.min(sections.length-1,i+2)];
@@ -77,6 +80,7 @@ function passengerDeck(k,e){
       },-s*.124);
     }
     for(const x of [4.759,16.598,18.283,34.409]){
+      if(x===4.759&&s===-1)continue;              // the open door (DOOR_GAP)
       const [cy,w,h]=section(x);
       const hDoor=x<7||x>31?1.967:1.628;
       const xSide=(v,u,lift)=>{
@@ -213,7 +217,17 @@ function craft(k,e,detail){
   for(const [i,section] of sections.entries()){
     if(!i)continue;
     const x=section[0],start=sections[i-1][0];
-    loft(k,enamel,start,x,0,TAU,0,detail?44:20,detail?4:2);
+    // the skin, split round the open door
+    const {x0,x1,a0,a1}=DOOR_GAP,n=detail?44:20,m=detail?4:2;
+    if(x<=x0||start>=x1)loft(k,enamel,start,x,0,TAU,0,n,m);
+    else{
+      const cuts=[start,Math.max(start,x0),Math.min(x,x1),x];
+      for(let j=0;j<3;j++){
+        const a=cuts[j],b=cuts[j+1];if(b-a<1e-4)continue;
+        if(j===1){loft(k,enamel,a,b,0,a0,0,Math.round(n*a0/TAU),m);loft(k,enamel,a,b,a1,TAU,0,Math.max(2,Math.round(n*(TAU-a1)/TAU)),m)}
+        else loft(k,enamel,a,b,0,TAU,0,n,m);
+      }
+    }
     const fade=clamp((x-1.291)/6.749)*clamp((41.6-x)/8.271);
     if(fade>.02&&start>.9){
       loft(k,belly,start,x,2.154,TAU-2.154,.027,detail?18:9,3);
@@ -233,9 +247,17 @@ export function aircraft(e,s,ground){
   const a=e.kit();
   craft(a,e,true);
   a.build('Aurelia Air · AM-38',s.parent,[[44.67,ground,-17.979,.131],[47.983,ground,30.561,.088]]);
+  // a dark plug in the open door of the aircraft that has no cabin built behind it
+  const plug=()=>{
+    const q=e.kit(),[cy,w]=section(4.759);
+    q.box(mat(0x1a2230,'enamel',1,.6,.1),4.759,cy-.05,-(w-.22),1.0,2.0,.04);
+    return q;
+  };
   const taxi=e.kit();
   craft(taxi,e,false);
   const moving=taxi.build('Taxiing · AM-38',s.parent);
+  plug().build('AM-38 · door',moving);
+  const far=plug().build('AM-38 · door',s.parent);far.position.set(47.983,ground,30.561);far.rotation.y=.088;
   moving.rotation.y=HALF;
   moving.position.set(111,ground,80);
   s.motion.push(t=>{

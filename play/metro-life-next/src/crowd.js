@@ -1,3 +1,4 @@
+import {toWorld,rowX,CABIN_FLOOR,A as PLANE} from './cabin.js';
 import {Library} from './people.js';
 import {stalls} from './traders.js';
 import {traveller,pedestrian} from './journeys.js';
@@ -33,7 +34,8 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     const a=lib.make(id,s.parent,{seed:randomPhase(actors.length),still:true,...opts});
     a.actor.position.set(x,0,z);a.actor.rotation.y=yaw;
     if(opts.paper)a.paper=book(e,a);
-    const block={x:x+(seated?.379*Math.sin(yaw):0),z:z+(seated?.379*Math.cos(yaw):0),r:seated?.211:.248};
+    if(opts.resident){a.resident=opts.resident;a.on=s===train?null:s.id;a.rode=true}
+    const block={x:x+(seated?.379*Math.sin(yaw):0),z:z+(seated?.379*Math.cos(yaw):0),r:seated?.211:.248,low:true};
     s.blocks.push(block);
     a.tick=(sim)=>{
       if(!s.parent.visible)return;
@@ -53,13 +55,13 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     const k=e.kit();
     k.local(x,0,z,yaw,b=>luggage(b,0,0,0,color));
     k.build('Carry-on bag',s.parent);
-    s.blocks.push({x,z,r:.198});
+    s.blocks.push({x,z,r:.198,low:true});
   }
 
   // The first carriage is busiest at the end of the work day.
   sit(train,7,-1,17.82,{lookTint:rust,fabric:[.91,1.501,1,.88],look:-.397,bow:.047});
   sit(train,6,1,16.78,{look:.28,bow:.068});
-  sit(train,1,-1,14.18,{lookTint:indigo,fabric:[.563,1.081,1,.86],bow:.385,paper:true});
+  sit(train,1,-1,14.18,{lookTint:indigo,fabric:[.563,1.081,1,.86],bow:.385,paper:true,resident:'ilse'});
   sit(train,3,1,9.55,{look:-.49,bow:-.01});
   sit(train,13,-1,2.34,{bow:.287});
   sit(train,14,1,-1.82,{look:.247,bow:.154,lookTint:[1.18,.849,.621]});
@@ -81,12 +83,12 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
   sit(plaza,1,8.5,-7.66,{bow:.316,paper:true,lookTint:[1.342,.351,.482],fabric:[.555,1.06,.977,.833]});
   anchor(plaza,10,8.327,-29.056,1.579,{bow:.088});
 
-  walkers.push(traveller(world,lib,0,{stride:1.101,seed:8.34},
+  walkers.push(traveller(world,lib,0,{stride:1.101,seed:8.34,resident:'nyx'},
     {id:0,street:[-51.82,-28.38,[[20.254,29.15],[22.415,27.269],[25.458,26.461],[27.839,24.355],[28.021,21.176],[28.278,18.385],[26.415,17.172],[22.28,17.19],[17.724,17.19]],HALF,-HALF],
       enter:[-28.38,-8.57,[[17.724,17.19],[10.08,17.19],[7.286,19.367],[6.285,23.458],[5.733,26.42]],-HALF,-2.892],
       route:[-3.76,14.03,[[5.733,26.42],[5.627,22.34],[5.635,20.114],[5.471,17.822],[4.528,16.376],[3.579,13.372],[2.786,11.948],[1.382,11.795],[-.528,11.8]],-2.892,HALF]},
-    {id:2,route:[126,168.96,[[-.528,11.8],[1.892,11.8],[5.67,12.615],[7.58,13.169],[12.26,13.137],[17.328,12.879],[19.674,11.963],[20.436,9.235],[20.782,5.657],[20.39,-1.986],[20.974,-6.293],[22.585,-7.852],[24.158,-8.971],[26.224,-9.052],[28.847,-9.638],[29.359,-11.223],[29.374,-14.492],[29.444,-17.815]],HALF,Math.PI]}));
-  walkers.push(traveller(world,lib,2,{stride:1.243,seed:2.88},
+    {id:2,route:[126,181,[[-.528,11.8],[1.892,11.8],[5.67,12.615],[6.3,15.5],[6.6,19.0],[8.2,20.9],[9.6,21.4],[13.0,21.4],[15.6,21.4],[16.18,20.9],[16.18,19.6],[16.18,17.6],[16.18,16.0],[16.6,15.5],[17.2,14.6],[17.2,12.4],[17.2,9.6],[18.0,8.7],[20.4,8.4],[20.782,5.657],[20.39,-1.986],[20.974,-6.293],[22.585,-7.852],[24.158,-8.971],[26.224,-9.052],[28.847,-9.638],[29.359,-11.223],[29.374,-14.492],[29.444,-17.815]],HALF,Math.PI]}));
+  walkers.push(traveller(world,lib,2,{stride:1.243,seed:2.88,resident:'brakk'},
     {id:0,street:[-44.722,-22.25,[[20.19,1.664],[25.571,1.401],[28.68,2.176],[29.376,5.445],[29.256,9.122],[29.587,12.483],[28.319,14.029],[26.474,14.66],[22.691,14.66],[17.73,14.66]],HALF,-HALF],
       enter:[-22.25,-4.442,[[17.73,14.66],[10.19,14.66],[6.45,14.54],[3.3,15.583],[2.79,18.457],[2.756,21.85]],-HALF,-2.032],
       route:[4.93,9.87,[[2.756,21.85],[2.65,20.778],[2.152,20.267],[1.476,20.2],[-.738,20.156]],-2.032,1.69]},
@@ -180,7 +182,7 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     anchor(airport,9,13.42,33.886,.105,{look:-.18,bow:.051,lookTint:[1.138,.717,.489]});
     anchor(airport,8,19.375,33.822,.13,{look:.233,bow:.193,scale:.984,lookTint:[.551,.596,.647]});
     anchor(airport,3,18.771,32.129,.295,{look:.451,bow:.019,scale:1.051});
-    roller(airport,18.237,32.413,0xae662f,-.026);
+    roller(airport,18.85,32.9,0xae662f,-.026);       // (moved off the queue belt at x 18.41)
     anchor(airport,5,19.368,31.862,-.121,{look:-.643,bow:.105,lookTint:[.225,.467,.634]});
     roller(airport,19.823,31.647,0xa8a198,-.577);
     sit(airport,6,27.875,28.766,{look:-.628,bow:.105,lookTint:[.476,.922,.737]});
@@ -196,25 +198,38 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
 
     // Inbound passengers board the opposite end and leave through real
     // open doors, including the trip across the timetable wrap at t=246.
-    walkers.push(traveller(world,lib,0,{stride:1.146,seed:31.16,lookTint:[.401,.648,.826],scale:.969},
+    walkers.push(traveller(world,lib,0,{stride:1.146,seed:31.16,lookTint:[.401,.648,.826],scale:.969,resident:'vesper'},
       {id:2,enter:[102,123,[[11.268,-38.887],[11.057,-32.468],[10.512,-27.773],[9.946,-24.317],[7.69,-23.912],[5.038,-22.653],[3.637,-20.724]],-.035,-1.657],
         route:[133.29,138.178,[[3.637,-20.724],[2.706,-20.277],[1.712,-20.203],[.393,-20.21],[-.681,-20.236]],-1.657,1.433]},
       {id:1,street:[211.11,236.214,[[17.671,-17.217],[22.356,-17.217],[26.753,-17.217],[28.665,-17.748],[29.434,-20.821],[28.68,-25.324],[26.19,-28.151],[21.516,-29.877]],HALF,-HALF],
         route:[191.411,211.11,[[-.681,-20.236],[1.533,-20.202],[3.274,-19.92],[4.379,-19.014],[5.763,-18.526],[7.273,-17.667],[9.691,-17.217],[17.671,-17.217]],1.433,HALF]}));
-    walkers.push(traveller(world,lib,3,{stride:1.287,seed:57.92,lookTint:[.526,.687,.914],scale:1.03},
+    walkers.push(traveller(world,lib,3,{stride:1.287,seed:57.92,lookTint:[.526,.687,.914],scale:1.03,resident:'teo'},
       {id:1,street:[148.438,174.28,[[20.179,29.109],[23.694,27.417],[26.189,25.593],[28.615,23.138],[28.999,20.071],[28.114,17.837],[26.113,17.208],[21.219,17.154],[17.787,17.13]],HALF,-HALF],
         enter:[174.28,189.86,[[17.787,17.13],[11.084,17.19],[8.664,17.217],[6.343,17.267],[4.988,15.139],[3.138,12.714]],-HALF,-1.88],
         route:[196.153,201.19,[[3.138,12.714],[2.753,12.037],[1.601,11.813],[.395,11.764],[-.61,11.825]],-1.88,1.411]},
       {id:0,street:[265.212,286.43,[[17.795,14.731],[22.136,14.731],[26.736,14.731],[29.177,14.369],[31.829,15.141],[34.627,17.14],[36.934,19.62],[38.251,23.39]],HALF,0],
         route:[249.831,265.212,[[-.61,11.825],[1.796,11.831],[3.061,12.174],[4.197,13.195],[5.572,13.726],[6.921,14.292],[9.53,14.731],[17.795,14.731]],1.411,HALF]}));
     walkers.push(pedestrian(world,lib,6,{stride:1.187,seed:14.63,lookTint:[1.61,.531,.367]},2,85.12,118,[
-      [85.12,124.79,[[30.725,36.689],[31.263,29.627],[31.289,18.612],[31.381,10.41],[30.937,9.533],[29.246,9.287],[23.953,9.24],[21.246,9.089],[18.961,7.934]],-2.22,-2.424],
-      [144.916,186.927,[[18.961,7.934],[21.143,8.725],[24.507,9.693],[29.242,9.402],[30.922,9.496],[31.435,10.578],[31.293,11.812],[31.202,24.43],[31.301,31.614],[30.725,36.689]],-2.424,-2.22]
+      [85.12,124.79,[[30.725,36.689],[31.0,34.0],[29.4,32.4],[27.4,32.8],[25.9,34.4],[25.2,36.5]],-2.22,Math.PI],
+      [144.916,186.927,[[25.2,36.5],[25.9,34.4],[27.4,32.8],[29.4,32.4],[31.0,34.0],[30.725,36.689]],Math.PI,-2.22]
     ]));
-    walkers.push(pedestrian(world,lib,13,{stride:1.198,seed:37.44,lookTint:[1.319,.688,.391],scale:.973},2,114.71,87,[
-      [114.71,143.21,[[16.54,33.675],[16.663,31.461],[18.537,29.414],[18.991,22.646],[19.448,17.241],[19.158,14.759],[16.382,11.021],[14.82,9.257]],.137,-2.657],
-      [157.63,184.84,[[14.82,9.257],[17.482,11.748],[19.119,14.582],[19.302,18.624],[18.854,26.331],[18.454,29.137],[16.691,31.251],[16.54,33.675]],-2.657,.137]
+    walkers.push(pedestrian(world,lib,13,{stride:1.198,seed:37.44,lookTint:[1.319,.688,.391],scale:.973},2,114.71,113,[
+      [114.71,143.21,[[16.9,30.2],[17.6,27.0],[17.7,24.6],[17.5,22.0],[16.6,21.4],[16.18,20.6],[16.18,18.6],[16.18,16.4],[16.4,12.4],[16.2,9.6],[14.4,9.1]],.137,-2.657],
+      [150,226,[[14.4,9.1],[12.9,9.4],[11.6,9.5],[10.6,8.9],[10.3,7.6],[10.3,4],[10.3,-8],[10.3,-14.5],[10.3,-21.0],[10.0,-23.6],[8.6,-24.2],[6.6,-23.8],[6.5,-10],[6.5,4],[6.5,16],[7.6,20.8],[10.0,24.4],[11.2,27.0],[11.4,30.4],[13.0,30.5],[16.9,30.2]],-2.657,.137]
     ]));
+    // Travellers waiting in the queue for lane 2 (security.js), facing the arch.
+    anchor(airport,10,19.62,20.75,Math.PI,{bow:.1,look:-.15,lookTint:[.75,.6,.5]});
+    roller(airport,19.25,21.25,0x3a4a5e,.1);
+    anchor(airport,8,19.6,21.7,Math.PI+.15,{bow:.18,look:.2,lookTint:[.9,1,1.2]});
+    anchor(airport,5,19.66,22.65,Math.PI-.1,{bow:.06,look:-.3,scale:.97,lookTint:[1.3,.8,.6]});
+    roller(airport,19.98,23.05,0x7a3b2b,-.2);
+    // Security officers beyond the two open arches, the Duty Free assistant behind the till, two shoppers.
+    anchor(airport,11,15.25,17.55,.35,{staff:true,bow:.06,look:.12,lookTint:[.35,.42,.58]});
+    anchor(airport,4,20.55,17.55,-.35,{staff:true,bow:.08,look:-.1,lookTint:[.35,.42,.58]});
+    anchor(airport,12,21.9,9.05,0,{staff:true,bow:.12,look:.05,lookTint:[.2,.2,.24]});
+    anchor(airport,9,12.55,12.35,Math.PI,{bow:.24,look:-.12,lookTint:[1.05,.7,.5]});
+    roller(airport,11.95,12.6,0x6b3b2a,.3);
+    anchor(airport,6,19.95,15.0,Math.PI-.2,{bow:.2,look:.3,lookTint:[.62,.75,.95]});
     // Landside and gate staff stay at their counters.
     anchor(airport,11,16.648,1.958,HALF-.117,{staff:true,bow:.102,look:.077});
     anchor(airport,4,25.289,-13.817,.261,{bow:.152,look:-.26});
@@ -245,17 +260,54 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     anchor(airport,9,3.847,-7.263,-1.376,{look:-.492});
     anchor(airport,5,7.513,6.771,1.14,{bow:.321,lookTint:[.264,.419,.458]});
     walkers.push(pedestrian(world,lib,2,{stride:1.257,seed:12.16,lookTint:[.858,.916,1.277]},2,101,119,[
-      [101,147,[[10.359,-26.51],[10.606,-21.291],[10.727,-14.466],[10.756,4.22],[10.188,12.26],[10.253,24.277],[10.994,33.071]],-HALF,1.21],
-      [159,207,[[10.994,33.071],[10.772,24.221],[10.571,17.346],[10.762,8.919],[10.575,1.464],[10.531,-15.491],[10.359,-26.51]],1.21,-HALF]
+      [101,147,[[10.359,-26.51],[10.8,-21.291],[11.0,-14.466],[11.0,-4],[10.95,4.22],[11.4,6.8]],-HALF,1.21],
+      [159,207,[[11.4,6.8],[10.95,4.0],[11.0,-4.4],[11.0,-15.491],[10.8,-21.291],[10.359,-26.51]],1.21,-HALF]
     ]));
     walkers.push(pedestrian(world,lib,7,{stride:1.22,seed:7.13,lookTint:[1.541,.548,.203],fabric:[.895,1.493,1,.877]},2,105,117,[
-      [105,152,[[22.375,32.268],[22.831,27.951],[23.463,22.683],[23.085,14.082],[23.014,5.371],[22.886,-1.284],[22.863,-6.946],[22.812,-9.45],[21.369,-12.657],[18.731,-19.468]],-1.46,-2.033],
-      [161,210,[[18.731,-19.468],[21.277,-13.55],[22.999,-9.083],[23.334,-1.922],[23.083,6.469],[23.243,14.273],[23.645,21.35],[22.787,27.892],[22.375,32.268]],-2.033,-1.46]
+      [105,152,[[23.6,15.7],[23.55,14.6],[23.4,12.0],[23.3,9.4],[23.014,5.371],[22.886,-1.284],[22.863,-6.946],[22.812,-9.45],[21.369,-12.657],[18.731,-19.468]],-1.46,-2.033],
+      [161,210,[[18.731,-19.468],[21.277,-13.55],[22.999,-9.083],[23.334,-1.922],[23.083,6.469],[23.3,9.4],[23.4,12.0],[23.55,14.6],[23.6,15.7]],-2.033,-1.46]
     ]));
     walkers.push(pedestrian(world,lib,13,{stride:1.138,seed:19.756,lookTint:[.699,1.265,1.65]},2,94,113,[
       [94,137,[[5.043,-27.18],[4.837,-21.717],[5.368,-11.117],[5.794,-4.12],[5.577,6.374],[5.478,14.577],[5.271,20.258]],-HALF,-HALF],
       [148,193,[[5.271,20.258],[5.236,9.571],[5.471,-2.271],[5.566,-12.817],[4.773,-22.233],[5.043,-27.18]],-HALF,-HALF]
     ]));
+    // Aboard the AM-38 at stand A1 (cabin.js): passengers in their seats, a flight attendant at the door, and two
+    // late passengers who walk down the jet bridge while the gate doors are open (162-170 s) and take their seats.
+    // They are drawn only while the camera is in the bridge or the cabin.
+    const C0=Math.cos(PLANE.yaw),S0=Math.sin(PLANE.yaw),PERIOD_A=246;
+    const cam=e.camera.position,inPlane=()=>cam.x>30.5&&Math.abs(cam.z-airport.z+20.3)<4.6;
+    const wrap=(a,extra=()=>true)=>{const tick=a.tick;a.tick=(sim,avoid)=>{a.actor.visible=inPlane()&&extra(sim);if(a.actor.visible)tick(sim,avoid);};return a};
+    const seat=code=>airport.seats.find(q=>q.cabin===code);
+    const aboard=(id,code,opts={})=>{
+      const q=seat(code),a=sit(airport,id,q.x,q.z-airport.z,opts);
+      a.actor.position.y=CABIN_FLOOR;return a;
+    };
+    const ids=[1,3,6,7,13,14],tints=[[.55,.72,1.4],[1.2,.8,.6],[.62,.75,.95],[1.5,.6,.3],[.7,1.1,1.5],[.9,.9,.9],[1.3,.5,.45]];
+    ['1A','1C','2D','3F','4A','5C','5D','6F','7A','8C','9D','9F','10A','11C','12D','13A','13F','15C','16A','16D',
+     '17F','18C','19A','20D','21F','22A','23D','25A','27C','28F','29A'].forEach((code,i)=>{
+      wrap(aboard(ids[i%ids.length],code,{look:((i*37)%11-5)*.06,bow:.05+((i*13)%7)*.03,lookTint:tints[i%tints.length],scale:.96+((i*7)%5)*.02}));
+    });
+    {
+      const [x,z]=toWorld(5.25,.62),a=anchor(airport,12,x,z,Math.atan2(-S0,-C0)+Math.PI/2,{staff:true,bow:.08,look:.2,lookTint:[.18,.3,.55]});
+      a.actor.position.y=CABIN_FLOOR;wrap(a);
+    }
+    const BZ=-22.076,door=toWorld(4.759,-2.6);
+    for(const [i,[t0,code,id]] of [[159.5,'24C',3],[162.6,'26D',7]].entries()){
+      const row=parseInt(code),aisle=toWorld(rowX(row)+.05,0),galley=toWorld(4.85,-.35),inside=toWorld(4.78,-1.3);
+      const leg1=[[29.2,-9.2],[29.43,-12.6],[29.43,-14.9],[29.43,-17.5],[29.43,-21.2],[30.4,BZ],[32.6,BZ],[40.3,BZ],[47.6,BZ],[48.6,BZ+.25],[door[0],door[1]-.4],[door[0],door[1]+.25]];
+      const leg2=[[door[0],door[1]+.25],inside,galley,toWorld(5.7,-.05),toWorld(6.6,0)];
+      for(let x=9;x<rowX(row)-1;x+=3.5)leg2.push(toWorld(x,0));
+      leg2.push(aisle);
+      const len=q=>q.slice(1).reduce((n,p,j)=>n+Math.hypot(p[0]-q[j][0],p[1]-q[j][1]),0);
+      const tm=t0+len(leg1)/1.2,t1=tm+.6+len(leg2)/1.0;
+      const w=pedestrian(world,lib,id,{stride:1.15,seed:41.3+i*7,lookTint:tints[(i+3)%tints.length]},2,t0,PERIOD_A,
+        [[t0,tm,leg1,-2.4,null],[tm+.6,t1,leg2,null,-HALF]]);
+      wrap(w,sim=>{const t=((sim.t%PERIOD_A)+PERIOD_A)%PERIOD_A;return t>=t0&&t<=t1+.4});
+      walkers.push(w);
+      // the same passenger, in the seat once they have reached it (until the next boarding)
+      const twin=aboard(id,code,{bow:.08,look:.1,lookTint:tints[(i+3)%tints.length]});
+      wrap(twin,sim=>{const t=((sim.t%PERIOD_A)+PERIOD_A)%PERIOD_A;return t>t1+.4||t<t0});
+    }
   }
 
   if(world.square){

@@ -32,6 +32,13 @@ export function airSigns(add,live,art,{rect,line,label,circle,path,gradient,seri
     label(c,'←',26,52,99,gold,600);
     label(c,'Gate A1',174,59,59,chalk,600);
   },.684);
+  live.add('security',704,80,(c,w,h)=>{
+    rect(c,0,0,w,h,base);label(c,'↓',20,40,52,gold,600);
+    label(c,'Security',66,40,40,chalk,600);
+    line(c,[[276,14],[276,66]],'#567387',2);
+    label(c,'Lanes 1 · 2',298,40,33,pale,550);
+    label(c,'Gate A1 →',w-20,40,33,gold,600,'right');
+  },.67);
   add('checkin',844,146,(c,w,h)=>{
     rect(c,0,0,w,h,base);label(c,'↗',34,68,91,gold,600);
     label(c,'Transfers',162,68,68,chalk,600);
@@ -124,4 +131,49 @@ export function airSigns(add,live,art,{rect,line,label,circle,path,gradient,seri
       [f.time,f.city,f.code,f.gate,f.status].forEach((msg,j)=>label(c,msg,x[j],y,j===4?36:41,j===4?accent(f):j===3?gold:chalk,530));
     }
   },.93);
+  const small=draw=>(c,w,h)=>{c.save();c.scale(.5,.5);draw(c,w/.5,h/.5);c.restore()};
+  // the departures flow (terminal.js): the way from the platform, the check-in hall, the arrivals exit, the shop
+  live.add('claim',352,49,small((c,w,h)=>{
+    rect(c,0,0,w,h,base);rect(c,22,30,40,32,gold,5);rect(c,34,22,16,10,gold,3);
+    label(c,'Baggage claim',80,49,40,chalk,600);
+    label(c,'Belt 1',w-20,49,34,gold,600,'right');
+  }),.67);
+  live.add('gateA2',352,84,small((c,w,h)=>{
+    rect(c,0,0,w,h,'#142742');
+    label(c,'A2',30,90,112,chalk,600);
+    label(c,'Bus gate',230,70,40,gold,600);
+    label(c,'Cortavia',230,118,32,pale,550);
+  }),.67);
+  live.add('departures',280,40,small((c,w,h)=>{
+    rect(c,0,0,w,h,base);label(c,'↑',22,40,50,gold,600);
+    label(c,'Departures',64,40,38,chalk,600);
+    label(c,'Check-in',w-20,40,30,pale,550,'right');
+  }),.67);
+  live.add('checkinHall',352,49,small((c,w,h)=>{
+    rect(c,0,0,w,h,base);label(c,'→',22,49,56,gold,600);
+    label(c,'Check-in hall',74,49,42,chalk,600);
+    line(c,[[396,18],[396,80]],'#567387',2);
+    label(c,'Desks 01–03',418,49,32,pale,550);
+  }),.67);
+  live.add('arrivals',352,49,small((c,w,h)=>{
+    rect(c,0,0,w,h,base);label(c,'↓',22,49,56,gold,600);
+    rect(c,70,22,82,54,'#164984',9);label(c,'M1',111,50,36,chalk,650,'center');
+    label(c,'Exit · City trains',172,49,38,chalk,600);
+  }),.67);
+  live.add('noentry',352,49,small((c,w,h)=>{
+    rect(c,0,0,w,h,'#2a1416');circle(c,48,49,30,'#d8382c');rect(c,30,44,36,10,chalk);
+    label(c,'Arrivals only',98,40,34,chalk,600);
+    label(c,'Departures: check-in hall ↑',98,74,24,'#e8b9a8',500);
+  }),.67);
+  live.add('selfCheck',320,46,small((c,w,h)=>{
+    rect(c,0,0,w,h,base);bird(c,22,22,.45,chalk);
+    label(c,'Self check-in',86,46,38,chalk,600);
+    label(c,'Aurelia Air',w-20,46,28,gold,550,'right');
+  }),.67);
+  live.add('dutyfree',500,46,small((c,w,h)=>{
+    rect(c,0,0,w,h,'#141a22');
+    label(c,'AURELIA',w/2-170,47,44,'#d9b06a',600,'right');
+    label(c,'DUTY  FREE',w/2-140,47,44,chalk,600);
+    rect(c,40,h-12,w-80,3,'#d9b06a');
+  }),.67);
 }
