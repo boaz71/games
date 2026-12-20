@@ -1,4 +1,6 @@
 import {toWorld,rowX,CABIN_FLOOR,A as PLANE} from './cabin.js';
+import {flow} from './flow.js';
+import {gateAt} from './departures.js';
 import {Library} from './people.js';
 import {stalls} from './traders.js';
 import {traveller,pedestrian} from './journeys.js';
@@ -271,6 +273,12 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
       [94,137,[[5.043,-27.18],[4.837,-21.717],[5.368,-11.117],[5.794,-4.12],[5.577,6.374],[5.478,14.577],[5.271,20.258]],-HALF,-HALF],
       [148,193,[[5.271,20.258],[5.236,9.571],[5.471,-2.271],[5.566,-12.817],[4.773,-22.233],[5.043,-27.18]],-HALF,-HALF]
     ]));
+    // While the A1 flight is boarding, passengers line up in the belt lane to the gate desk.
+    for(const [i,[id,x,z,yaw]] of [[3,25.55,-11.3,Math.PI],[8,25.5,-10.5,Math.PI+.1],[12,25.6,-9.75,Math.PI-.15]].entries()){
+      const a=anchor(airport,id,x,z,yaw,{bow:.06+i*.03,look:(i%2?.2:-.2),lookTint:[[.7,.8,1.1],[1.2,.8,.6],[.9,.9,.9],[.6,.75,.95]][i]});
+      const tick=a.tick;a.tick=sim=>{const st=gateAt(sim.t).status;a.actor.visible=st==='Boarding'||st==='Final call'&&i<2;if(a.actor.visible)tick(sim)};
+      airport.blocks.at(-1).open=()=>!a.actor.visible;     // solid only while they stand there
+    }
     // Baggage claim (terminal.js): two passengers wait at belt 1, and two arrivals come out of the Gate A1 doors
     // while they are open (162-170 s), wait at the belt, then leave by the arrivals exit for the M1.
     anchor(airport,1,14.75,-19.6,Math.PI,{bow:.12,look:.25,lookTint:[.8,.7,.6]});
@@ -303,7 +311,7 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     const ids=[1,3,6,7,13,14],tints=[[.55,.72,1.4],[1.2,.8,.6],[.62,.75,.95],[1.5,.6,.3],[.7,1.1,1.5],[.9,.9,.9],[1.3,.5,.45]];
     ['1A','1C','2D','3F','4A','5C','5D','6F','7A','8C','9D','9F','10A','11C','12D','13A','13F','15C','16A','16D',
      '17F','18C','19A','20D','21F','22A','23D','25A','27C','28F','29A'].forEach((code,i)=>{
-      wrap(aboard(ids[i%ids.length],code,{look:((i*37)%11-5)*.06,bow:.05+((i*13)%7)*.03,lookTint:tints[i%tints.length],scale:.96+((i*7)%5)*.02}));
+      wrap(aboard(ids[i%ids.length],code,{look:((i*37)%11-5)*.06,bow:.05+((i*13)%7)*.03,lookTint:tints[i%tints.length],scale:.96+((i*7)%5)*.02}),()=>!flow.arriving);   // after landing they have gone ahead of you
     });
     {
       const [x,z]=toWorld(5.25,.62),a=anchor(airport,12,x,z,Math.atan2(-S0,-C0)+Math.PI/2,{staff:true,bow:.08,look:.2,lookTint:[.18,.3,.55]});
@@ -324,7 +332,7 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
       walkers.push(w);
       // the same passenger, in the seat once they have reached it (until the next boarding)
       const twin=aboard(id,code,{bow:.08,look:.1,lookTint:tints[(i+3)%tints.length]});
-      wrap(twin,sim=>{const t=((sim.t%PERIOD_A)+PERIOD_A)%PERIOD_A;return t>t1+.4||t<t0});
+      wrap(twin,sim=>{const t=((sim.t%PERIOD_A)+PERIOD_A)%PERIOD_A;return !flow.arriving&&(t>t1+.4||t<t0)});
     }
   }
 

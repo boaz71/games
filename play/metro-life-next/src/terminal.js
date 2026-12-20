@@ -113,13 +113,13 @@ function checkinHall(e,s){
 
 // ---------------------------------------------------------------------------------------------------------------
 // Aurelia Duty Free: the walk-through shop straight after security
-function bottles(k,x0,x1,y,z,face,seed){
+function bottles(k,x0,x1,y,z,face,seed,size=1){
   const cols=[0x6b2d1f,0x2f5b3a,0xe9dcc0,0x9a6a2a,0x203a5c,0xb8452e,0xd9c98a,0x4a2a4a];
   let r=seed;
-  for(let x=x0;x<x1-.05;x+=.085){
-    r=(r*9301+49297)%233280;const c=cols[r%cols.length],h=.2+(r%5)*.025;
-    k.box(mat(c,'',1,.12,.15),x,y+h/2,z,.06,h,.06,.01);
-    k.box(mat(0xd8d2c4,'satin',1,.3,.7),x,y+h+.02,z,.025,.04,.025);
+  for(let x=x0;x<x1-.05;x+=.085*size){
+    r=(r*9301+49297)%233280;const c=cols[r%cols.length],h=(.2+(r%5)*.025)*size;
+    k.box(mat(c,'',1,.12,.15),x,y+h/2,z,.06*size,h,.06*size,.01*size);
+    k.box(mat(0xd8d2c4,'satin',1,.3,.7),x,y+h+.02*size,z,.025*size,.04*size,.025*size);
   }
 }
 // boxed chocolates and travel goods: small packs in brand blocks of a colour, two deep, with a gold band
@@ -173,7 +173,7 @@ function dutyFree(e,s){
     k.box(gold,x,.91,z,2.62,.025,1.12);
     k.box(glass,x,1.12,z,2.5,.38,1.0);
     k.box(shelfGlow,x,.94,z,2.4,.01,.9);
-    for(const d of [-1,1])k.local(x,0,z+d*.25,0,b=>bottles(b,-1.15,1.15,.93,0,1,31+i*5+d*3));
+    for(const d of [-1,1])k.local(x,0,z+d*.25,0,b=>bottles(b,-1.15,1.15,.93,0,1,31+i*5+d*3,.45));   // perfume: small bottles
     // the mirror and brand light in the middle
     k.box(ink,x,1.55,z,.9,1.3,.12,.02);
     for(const d of [-1,1])k.box(mat(0xaebac2,'satin',.5,.06,.96),x,1.62,z+d*.065,.78,1.0,.01);
@@ -197,6 +197,26 @@ function dutyFree(e,s){
     k.shade(x,.009,z,3.3,1.9,.7);
     s.blocks.push({x,z,halfX:1.32,halfZ:.57});
   }
+  // a lit glass perfume tower at the corner by the spirits wall: four round shelves of bottles under a glowing cap
+  {
+    const px=10.95,pz=15.15;
+    k.lathe(gold,px,0,pz,[[0,.36],[.06,.36],[.1,.33],[.12,0]],24);
+    k.lathe(marble,px,.12,pz,[[0,.33],[.5,.3],[.52,0]],24);
+    for(const [j,y] of [.72,1.05,1.38,1.71].entries()){
+      k.lathe(glass,px,y,pz,[[0,.27],[.012,.27],[.014,0]],24);
+      for(let q=0;q<9;q++){
+        const a=q*Math.PI*2/9+j*.3,bx=px+Math.cos(a)*.19,bz=pz+Math.sin(a)*.19;
+        k.box(mat([0xe7c9a8,0x9fc4d8,0xe8a3b5,0xd8d0a0][(q+j)%4],'',1,.08,.2),bx,y+.07,bz,.05,.12,.05,.012);
+        k.box(gold,bx,y+.145,bz,.03,.03,.03);
+      }
+    }
+    k.lathe(glass,px,.64,pz,[[0,.3],[1.28,.3]],24);
+    k.lathe(warm,px,1.95,pz,[[0,.31],[.06,.31],[.08,0]],24);
+    k.shade(px,.01,pz,1.1,1.1,.7);
+    s.blocks.push({x:px,z:pz,r:.38});
+  }
+  // price tags along the gondola and vitrine edges
+  for(const x of [12.9,19.6])for(const z of [10.9,13.9])for(const d of [-1,1])for(let q=-1.1;q<=1.1;q+=.37)k.box(white,x+q,x>15?.2:.93,z+d*(x>15?.57:.56),.08,.035,.005);
   // the till, by the shop's exit towards the gates
   const tx=21.9,tz=10.1;
   k.box(marble,tx,.52,tz,1.6,1.04,.8,.04);
