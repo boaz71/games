@@ -21,6 +21,7 @@ i{display:inline-block;width:1px;height:1.05em;background:currentColor;opacity:.
 .eyebrow{font-size:clamp(13px,1.16vw,18px);font-weight:500;letter-spacing:.5px}
 .eyebrow i{margin:0 5px}
 .m1{display:inline-flex;align-items:center;justify-content:center;line-height:1;font-weight:700;background:#2459a1;color:#fff;letter-spacing:.3px;border-radius:5px;padding:.36em .49em .41em;text-shadow:none}
+.m1.m2{background:#0f6f7a}
 h1{font-size:clamp(52px,6.27vw,124px);line-height:1.07;letter-spacing:-.059em;font-weight:500;margin:.108em 0 .409em}
 h1 em{font-family:Georgia,serif;font-weight:400;color:#ffe1a8;letter-spacing:-.067em}
 .actions,.utilities,.setting-actions{display:flex;align-items:center;gap:clamp(19px,2.3vw,42px)}
@@ -135,6 +136,8 @@ select{border:1px solid #ffffff52;background:#1a3045;border-radius:7px;padding:7
 #tags .tag b{display:block;font-size:13px;font-weight:600;letter-spacing:.02em}
 #tags .tag small{display:block;font-size:10px;opacity:.7;letter-spacing:.04em}
 
+.said.life{border-left-color:#7fb3d5;font-size:15px;background:rgba(127,179,213,.08);margin:6px 0}
+.said.life small{display:block;font-size:10px;letter-spacing:.14em;opacity:.65;margin-bottom:3px}
 .said.arena{border-left-color:#c93c08;background:rgba(201,60,8,.12)}
 .arena-ask label{display:block;margin:10px 0 6px;font-size:14px;opacity:.85}
 .arena-ask input{display:block;margin-top:6px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:#fff;font:inherit}

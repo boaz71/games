@@ -1,6 +1,7 @@
 import {merchants} from './market-guide.js';
 import { clamp, smooth, mix, HALF } from './math.js';
 import { nearestDoor, DOOR_WIDTH, EDGE, STOPS } from './timetable.js';
+import {HOMES} from './homes.js';
 
 // Collision is resolved in the support's own coordinates. In particular z
 // stays in car coordinates between stops, even when seated or in a gangway.
@@ -82,7 +83,10 @@ export class Player {
     this.z+=STOPS[id].z;
   }
   get station(){return this.world.stations[this.stationId]}
-  get onStreet(){return !this.aboard&&this.stationId<2&&this.elevation>7.319}
+  // The line is the one of the last station (aboard: the one boarded at).
+  get line(){return STOPS[this.stationId].line}
+  get train(){return this.line==='M2'?this.world.train2:this.world.train}
+  get onStreet(){return !this.aboard&&this.stationId!==2&&this.elevation>7.319}
   position(sim){
     return {x:this.x,z:this.aboard?sim.z+this.z:this.z};
   }
@@ -119,7 +123,7 @@ export class Player {
     const inside=x<sill;
     if(inside!==this.aboard&&!portalOpen(rel,sim))return false;
     if(inside){
-      if(!carClear(this.world.train,x,rel))return false;
+      if(!carClear(this.train,x,rel))return false;
     }else{
       const s=this.world.stations[this.aboard?sim.stop.id:this.stationId];
       if(!s||!stationClear(s,x,global))return false;
@@ -148,9 +152,9 @@ export class Player {
         &&gap<(this.aboard?.825:1.34)&&this.x<(this.aboard?2:4.111)&&this.x>-.64) {
       if(doorBusy(this,sim,door))return {label:'Let passengers through',passive:true,action:'yield',door};
       if(!this.aboard&&this.trip&&!this.trip.canRide())return {label:'Your card is short of the fare · Ticket machine',passive:true,action:'nofare',door};
-      return {label:this.aboard?'Step onto '+sim.stop.name:'Board M1',action:'cross',door};
+      return {label:this.aboard?'Step onto '+sim.stop.name:'Board '+(sim.line||'M1'),action:'cross',door};
     }
-    const items=this.aboard?this.world.train.seats:[...s.items,...s.seats];
+    const items=this.aboard?this.train.seats:[...s.items,...s.seats];
     let best=null,score=1.7;
     for(const spot of items){
       if(spot.occupied)continue;
@@ -159,7 +163,7 @@ export class Player {
       // in the cabin the aisle seat stands in front of the window seat: the seat on your boarding pass comes first
       const cost=d-.392*facing-(spot.cabin&&spot.cabin===this.trip?.flight?.seat&&facing>.3?1:0);
       if((d<(spot.seat?1.387:1.92))&&cost<score&&facing>-.13){
-        const label=spot.cabin?(spot.cabin===this.trip?.flight?.seat?'Sit down · seat '+spot.cabin+', yours':'Seat '+spot.cabin):spot.seat?'Take a seat':spot.action?.startsWith('merchant')?'Visit '+merchants[Number(spot.action.at(-1))].name:({ticket:'Use ticket machine',info:'Station information',coffee:'Visit Kettle & Co.',lumeCafe:'Read the Caffè Lume menu',folio:'Browse Folio',airportInfo:'Ask for directions',drop0:'Check in at desk 01',security:'Security check',kiosk:'Self check-in',dutyfree:'Aurelia Duty Free',aircraft:'Step aboard the aircraft',claim:'Baggage claim · belt 1',gate2:'Check gate A2',drop1:'Check desk 02',drop2:'Check desk 03',gate:'Check gate A1',flights:'View departures',map:'View network map',heritage:'Read the Old Market plaque'})[spot.action];
+        const label=spot.cabin?(spot.cabin===this.trip?.flight?.seat?'Sit down · seat '+spot.cabin+', yours':'Seat '+spot.cabin):spot.seat?'Take a seat':spot.action?.startsWith('merchant')?'Visit '+merchants[Number(spot.action.at(-1))].name:({ticket:'Use ticket machine',info:'Station information',coffee:'Visit Kettle & Co.',lumeCafe:'Read the Caffè Lume menu',folio:'Browse Folio',airportInfo:'Ask for directions',drop0:'Check in at desk 01',security:'Security check',kiosk:'Self check-in',dutyfree:'Aurelia Duty Free',aircraft:'Step aboard the aircraft',claim:'Baggage claim · belt 1',gate2:'Check gate A2',drop1:'Check desk 02',drop2:'Check desk 03',gate:'Check gate A1',flights:'View departures',map:'View network map',...(spot.action?.startsWith('home:')?{[spot.action]:'Knock at '+(HOMES[spot.action.slice(5)]?.address||'the door')}:{}),transfer:s.line==='M2'?'Change for the M1 · Airport Line':'Change for the M2 · Harbour Line',heritage:'Read the Old Market plaque'})[spot.action];
         best={label,action:spot.seat?'sit':spot.action,spot};score=cost;
       }
     }

@@ -15,6 +15,12 @@ export const MISSIONS=[
   {id:'market',text:'Walk up to Market Square',pts:15},
   {id:'stall',text:'Buy something at a Market Square stall',pts:10},
   {id:'gardens',text:'Visit Civic Gardens',pts:15},
+  {id:'lanterns',text:'Walk under the lanterns of Lantern Row',pts:15},
+  {id:'kiln',text:'Walk in Kiln Hill Park',pts:15},
+  {id:'change',text:'Change to the M2 at Central Plaza',pts:10},
+  {id:'knock',text:'Knock at a regular\'s front door',pts:10},
+  {id:'harbour',text:'Watch the boats at Harbour Gate',pts:15},
+  {id:'observatory',text:'Visit Observatory Hill',pts:15},
   {id:'airport',text:'Ride all the way to Airport Terminal',pts:20},
   {id:'coffee',text:'Buy a coffee at Kettle & Co.',pts:10},
   {id:'departures',text:'Check the departures at the airport',pts:5},
@@ -33,15 +39,15 @@ export class Trip{
     this.store=store;this.reset(false);
     try{
       const s=JSON.parse(store?.getItem(KEY)||'null');
-      if(s&&typeof s.balance==='number')Object.assign(this,{balance:s.balance,dayPass:!!s.dayPass,rides:s.rides|0,done:new Set(s.done||[]),bought:s.bought||[],flight:s.flight||null,friends:s.friends&&typeof s.friends==='object'?s.friends:{},gifts:Array.isArray(s.gifts)?s.gifts:[],voucher:!!s.voucher,arrival:s.arrival||null});
+      if(s&&typeof s.balance==='number')Object.assign(this,{balance:s.balance,dayPass:!!s.dayPass,rides:s.rides|0,done:new Set(s.done||[]),bought:s.bought||[],flight:s.flight||null,friends:s.friends&&typeof s.friends==='object'?s.friends:{},gifts:Array.isArray(s.gifts)?s.gifts:[],voucher:!!s.voucher,arrival:s.arrival||null,seen:s.seen&&typeof s.seen==='object'?s.seen:{},arenaSeen:s.arenaSeen&&typeof s.arenaSeen==='object'?s.arenaSeen:{}});
     }catch{}
   }
   reset(save=true){
-    Object.assign(this,{balance:START,dayPass:false,rides:0,done:new Set(),bought:[],flight:null,friends:{},gifts:[],voucher:false,arrival:null});
+    Object.assign(this,{balance:START,dayPass:false,rides:0,done:new Set(),bought:[],flight:null,friends:{},gifts:[],voucher:false,arrival:null,seen:{},arenaSeen:{}});
     if(save)this.save();
   }
   save(){
-    try{this.store?.setItem(KEY,JSON.stringify({balance:+this.balance.toFixed(2),dayPass:this.dayPass,rides:this.rides,done:[...this.done],bought:this.bought,flight:this.flight,friends:this.friends,gifts:this.gifts,voucher:this.voucher,arrival:this.arrival}))}catch{}
+    try{this.store?.setItem(KEY,JSON.stringify({balance:+this.balance.toFixed(2),dayPass:this.dayPass,rides:this.rides,done:[...this.done],bought:this.bought,flight:this.flight,friends:this.friends,gifts:this.gifts,voucher:this.voucher,arrival:this.arrival,seen:this.seen,arenaSeen:this.arenaSeen}))}catch{}
   }
   get points(){return MISSIONS.filter(m=>this.done.has(m.id)).reduce((n,m)=>n+m.pts,0)}
   canRide(){return this.dayPass||this.balance>=FARE-1e-6}
@@ -78,10 +84,12 @@ export class Trip{
       seat=(8+(f.code.charCodeAt(3)+this.rides*7+(k>>2))%22)+(this.window?'AF'[k%2]:'ACDF'[(this.bought.length+f.code.length+k)%4]);
       if(!taken(seat))break;
     }
-    this.flight={code:f.code,city:f.city,time:f.time,gate:f.gate,seat,stage:'checked'};this.save();
+    this.flight={code:f.code,city:f.city,time:f.time,gate:f.gate,seat,stage:'checked',departure:f.departure};this.save();
     return this.flight;
   }
   screen(){if(this.flight?.stage!=='checked')return false;this.flight.stage='screened';this.save();return true}
+  // the flight does not wait: past its gate closing (90 s before departure) it is missed (departures.js)
+  miss(){if(!this.flight||this.flight.stage==='boarded'||this.flight.stage==='missed')return false;this.flight.stage='missed';this.save();return true}
   board(){if(this.flight?.stage!=='screened')return false;this.flight.stage='boarded';this.save();return true}
   get window(){return this.gifts.includes('Window seat note')}
   endFlight(){this.flight=null;this.save()}

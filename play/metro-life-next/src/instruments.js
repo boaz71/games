@@ -46,12 +46,14 @@ export function instrumentScreen(live,owner,{rect,line,label,circle,path}) {
     label(c,stop.name,315,116,30,ice,600,'left',274);
     label(c,sim?.stopped?Math.max(0,Math.ceil(sim.departure))+' s':distance+' m',315,162,33,aqua,600,'left',255,mono);
     line(c,[[331,215],[559,215]],'#537993',5);
-    for(const s of STOPS){
-      const x=331+228*s.z/STOPS[2].z;
+    const mine=STOPS.filter(q=>q.line===(sim?.line||'M1'));
+    const zs=mine.map(q=>q.z),lo=Math.min(...zs),hi=Math.max(...zs),at=z=>331+228*(z-lo)/(hi-lo);
+    for(const s of mine){
+      const x=at(s.z);
       circle(c,x,215,10,s===stop?ice:slate);circle(c,x,215,5,'#0f2034');
       label(c,s.code,x,245,17,s===stop?ice:slate,700,'center');
     }
-    const cursor=331+228*Math.max(0,sim?.z??0)/STOPS[2].z;
+    const cursor=at(Math.max(lo,sim?.z??0));
     path(c,[[cursor,205],[cursor-8,192],[cursor+8,192]],amber);
     const state=sim?.warning?'DOORS CLOSING':sim?.doors>.01?'AT PLATFORM':sim?.stopped?'READY':'IN SERVICE';
     circle(c,322,288,7,sim?.warning?amber:aqua);

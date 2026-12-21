@@ -39,6 +39,7 @@ function navigation(s,street){
 
 const marketFinishes={steel:brass,blue:cast,cream:mat(0xe9e7df,'brick',1.76,.733),steps:mat(0xb59d7c,'stone',1.7,.62)};
 const civicFinishes={steel,blue,cream,steps};
+export const exitArt=id=>({0:'gardens',1:'omExit'})[id]||'exit'+id;
 function flight(e,s,z){
   const {steel,blue,cream,steps}=s.id===1?marketFinishes:civicFinishes;
   const k=e.kit(),left=UPPER,n=28,rise=.152,tread=.317;
@@ -52,7 +53,7 @@ function flight(e,s,z){
   // Overhead sign, on the two sides of the intermediate landing.
   k.local(17.083,5.812,z,-HALF,b=>{
     b.box(iron,0,0,0,2.974,.635,.108,.014);
-    b.face(e.art.get(s.id===1?'omExit':'gardens'),0,0,.058,2.92,.573);
+    b.face(e.art.get(exitArt(s.id)),0,0,.058,2.92,.573);
     b.local(0,0,-.058,Math.PI,q=>q.face(e.art.get('platform'),0,0,0,2.92,.573));
     for(const f of sides)b.rod(iron,[f,.311,0],[f,1.171,0],.019);
   });
@@ -104,7 +105,7 @@ function flight(e,s,z){
   k.build('Stairway · daylight and second flight',s.street.stairs);
 }
 
-function entrance(e,street,z){
+export function entrance(e,street,z){
   const frame=e.kit(),x0=18.283,x1=TOP+.06,len=x1-x0;
   frame.local(x0,0,z,0,k=>{
     for(const f of sides){
@@ -143,7 +144,7 @@ function entrance(e,street,z){
     k.local(len+.24,3.114,0,HALF,q=>{
       q.panel(cast,0,0,0,4.328,.787,.122,.06);
       for(const f of sides){
-        q.local(0,0,f*.071,f===1?0:Math.PI,g=>g.face(e.art.get(f>0?'station0':'gardens'),0,0,0,3.684,.72,.018));
+        q.local(0,0,f*.071,f===1?0:Math.PI,g=>g.face(e.art.get(f>0?'station'+street.id:exitArt(street.id)),0,0,0,3.684,.72,.018));
         q.rod(gold,[1.668*f,.36,0],[1.668*f,.875,0],.017);
       }
     });
@@ -153,7 +154,7 @@ function entrance(e,street,z){
       q.rod(gold,[0,3.71,0],[0,3.796,0],.095,10,true,.036);
     });
   });
-  frame.build('Civic Gardens · cast iron and glass roof',street.parent);
+  frame.build(street.name+' · cast iron and glass roof',street.parent);
 }
 
 function pavement(e,street){

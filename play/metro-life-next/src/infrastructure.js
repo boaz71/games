@@ -159,10 +159,19 @@ export function portal(e,parent,z,height,stripe=blue) {
   });
   k.build('Portal · nested concrete rings',parent);
 }
-export function tunnels(e){
-  const parent=e.group('M1 · running tunnels');
-  tracks(e,parent,-200,840);
-  for(const [z0,z1] of [[-200,-40],[40,280],[360,400],[560,640],[720,840]]){
+export function tunnels(e,stops=STOPS.filter(s=>s.line==='M1')){
+  const parent=e.group(stops[0].line+' · running tunnels');
+  const west=Math.min(...stops.map(s=>s.z)),east=Math.max(...stops.map(s=>s.z));
+  tracks(e,parent,west-160,east+160);
+  // Bores between consecutive stations (each box is 80 m long), plus the
+  // run-out beyond each end. The reservoir crossing near Old Market stays open.
+  const byZ=stops.map(s=>s.z).sort((a,b)=>a-b),spans=[[west-160,west-40]];
+  for(let i=1;i<byZ.length;i++){
+    const [a,b]=[byZ[i-1]+40,byZ[i]-40];
+    if(a===360&&b===640)spans.push([360,400],[560,640]);else spans.push([a,b]);
+  }
+  spans.push([east+40,east+160]);
+  for(const [z0,z1] of spans){
     for(let start=z0;start<z1;start+=40) {
       const group=e.group('Lined bore',parent);group.position.z=start+20;
       const k=e.kit();

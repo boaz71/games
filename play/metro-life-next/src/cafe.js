@@ -10,7 +10,7 @@ const wicker=mat(0xc8925c,'oak',.566,.442,.145);
 const weave=mat(0x986542,'moquette',.253,.74);
 const ceramic=mat(0xf1ecd8,'stone',1.48,.355,.137);
 const coffee=mat(0x6b341c,'',1,.347);
-const chair=(k)=>{
+export const chair=(k)=>{
   for(const d of sides){
     k.tube(wicker,[[.23*d,0,-.209],[.192*d,.25,-.151],[.196*d,.44,-.177],[.221*d,.707,-.25],[.24*d,.885,-.246]],.019,13,6);
     k.rod(wicker,[.223*d,.007,.197],[.17*d,.433,.152],.024,7,true,.019);
@@ -28,7 +28,7 @@ const chair=(k)=>{
   });
   k.shade(0,.012,0,.947,.844,.369);
 };
-function parasol(k){
+export function parasol(k){
   const peak=3.322,base=2.29;
   k.rod(wicker,[0,.045,0],[0,peak+.086,0],.034);
   k.rod(brass,[0,peak,0],[0,peak+.149,0],.06,9,true,.027);
@@ -93,7 +93,7 @@ function bistro(e,street){
   street.blocks.push({x:25.116,z:-10.812,r:.291});
 }
 
-function bicycle(k,paint){
+export function bicycle(k,paint){
   // Tyres, wheel spokes, two triangular frame sections and a swept bar.
   for(const x of [-.514,.514]){
     const circle=(m,r,width)=>k.tube(m,Array.from({length:28},(_,j)=>{

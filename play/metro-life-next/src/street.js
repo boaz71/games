@@ -116,12 +116,17 @@ function streetTrees(e,street){
 }
 
 function lamps(e,street){
-  const k=e.kit(),places=[];
+  const places=[];
   for(const f of sides){
     for(const [x,z] of [[28.723,10.786],[28.723,22.225],[40.33,10.68],[40.33,22.14],[26.793,2.921],[42.419,1.07]]){
       places.push([x,0,f*z,HALF]);street.blocks.push({x,z:f*z,r:.198});
     }
   }
+  twinLanterns(e,street,places);
+}
+// The bronze twin lantern of Civic Gardens, at each of `places` ([x,0,z,yaw]).
+export function twinLanterns(e,street,places){
+  const k=e.kit();
   k.lathe(bronze,0,0,0,[[0,.225],[.104,.226],[.139,.181],[.37,.16],[.53,.154],[.653,.125],[.752,.108],[.819,.118],[.893,.094],[3.381,.068],[3.575,.116],[3.617,.119],[3.779,.037]],12);
   for(const y of [.55,.839,3.527])k.rod(brass,[0,y,0],[0,y+.029,0],y<.6?.164:.12,12,false);
   k.ellipsoid(brass,0,3.841,0,.079,.108,.079,9);
@@ -137,7 +142,7 @@ function lamps(e,street){
       k.rod(bronze,[.528*f+.139*Math.sin(a),3.719,.139*Math.cos(a)],[.528*f+.21*Math.sin(a),4.127,.21*Math.cos(a)],.013,5,false);
     }
   }
-  k.build('Promenade · twin lanterns',street.parent,places);
+  k.build((street.id===0?'Promenade':street.name)+' · twin lanterns',street.parent,places);
 }
 function boulevardRail(e,street){
   const pos=seq(-31,31,2).map(z=>[46.127,0,z]);

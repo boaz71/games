@@ -1,9 +1,10 @@
 import {merchants} from './market-guide.js';
 import {presets} from './renderer.js';
-import {STOPS, clockAt, boardAt, nearestDoor, DOOR_WIDTH} from './timetable.js';
+import {STOPS, clockAt, boardAt, nearestDoor, DOOR_WIDTH, lineOf} from './timetable.js';
 const SIDE=1.464;                    // the platform side of the car (player.js sill)
 import {MISSIONS,FARE,DAY_PASS,PRICES,DUTY_FREE} from './trip.js';
 import {TOPICS,REGULARS} from './residents.js';
+import {now as lifeNow} from './life.js';
 import {arena,record} from './arena.js';
 import {stationClear} from './player.js';
 
@@ -43,7 +44,7 @@ export function readSettings(gpu) {
 }
 function pass(g){
   const fl=g.trip.flight;if(!fl)return '';
-  return '<div class="ticket"><strong>'+fl.city+'</strong><span>'+fl.code+' &nbsp; · &nbsp; seat '+fl.seat+' &nbsp; · &nbsp; '+fl.time+'</span><small>BOARDING PASS &nbsp; / &nbsp; Gate '+fl.gate+' &nbsp; / &nbsp; '+({checked:'checked in',screened:'security cleared',boarded:'boarded'})[fl.stage]+'</small></div>';
+  return '<div class="ticket"><strong>'+fl.city+'</strong><span>'+fl.code+' &nbsp; · &nbsp; seat '+fl.seat+' &nbsp; · &nbsp; '+fl.time+'</span><small>BOARDING PASS &nbsp; / &nbsp; Gate '+fl.gate+' &nbsp; / &nbsp; '+({checked:'checked in',screened:'security cleared',boarded:'boarded',missed:'missed'})[fl.stage]+'</small></div>';
 }
 export class Interface{
   constructor(game){
@@ -111,10 +112,10 @@ export class Interface{
     const g=this.game,s=g.settings;
     const row=(key,title,min,max)=>`<label class="slider"><span>${title}</span><output id="${key}-out">${this.display(key)}</output><input data-setting="${key}" type="range" min="${min}" max="${max}" value="${s[key]}"></label>`;
     const toggle=(key,title)=>`<label class="toggle"><span>${title}</span><input type="checkbox" data-setting="${key}" ${s[key]?'checked':''}></label>`;
-    const stops=g.world.stations;
     const id=g.player.aboard?g.sim.stop.id:g.player.stationId;
-    const stop=STOPS[id],board=boardAt(stop,g.sim.t);
-    const line=`<div class="line-guide">${stops.map(st=>`<div class="stop${id===st.id?' here':''}"><strong>${st.name}</strong><small>${st.exit}</small></div>`).join('')}</div>`;
+    const stop=STOPS[id],board=lineOf(stop).boardAt(stop,g.sim.t);
+    const stops=g.world.stations,byLine=stops.filter(q=>q.line===stop.line).sort((a,b)=>a.z-b.z);
+    const line=`<div class="line-guide">${byLine.map(st=>`<div class="stop${id===st.id?' here':''}"><strong>${st.name}</strong><small>${st.exit}</small></div>`).join('')}</div>`;
     const location=g.player.aboard?'On board M1':g.player.onStreet?stops[id].exit:stop.name;
     const controls=`<dl class="keys">${helpList.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')}</dl>`;
     let title='',body='';
@@ -122,7 +123,9 @@ export class Interface{
       title='Choose starting point';
       body='<div class="where">M1 &nbsp; / &nbsp; CENTRAL PLAZA</div>'+btn('start-central','Central Plaza platform')+btn('start-exit','Stairs to Civic Gardens')+btn('start-gardens','Civic Gardens')+
         '<div class="where">M1 &nbsp; / &nbsp; OLD MARKET</div>'+btn('start-market','Old Market platform')+btn('start-market-exit','Stairs to Market Square')+btn('start-square','Market Square')+
-        '<div class="where">M1 &nbsp; / &nbsp; AIRPORT TERMINAL</div>'+btn('start-airport','Departures hall');
+        '<div class="where">M1 &nbsp; / &nbsp; AIRPORT TERMINAL</div>'+btn('start-airport','Departures hall')+
+        '<div class="where">M1 &nbsp; / &nbsp; WESTERN EXTENSION</div>'+btn('start-lantern-row','Lantern Row platform')+btn('start-lanterns','Lantern Row square')+btn('start-kiln-hill','Kiln Hill platform')+btn('start-kiln','Kiln Hill Park')+
+        '<div class="where">M2 &nbsp; / &nbsp; HARBOUR LINE</div>'+btn('start-interchange','Central Plaza · M2 platform')+btn('start-harbour-gate','Harbour Gate platform')+btn('start-harbour','Harbour Gate quay')+btn('start-observatory-hill','Observatory platform')+btn('start-observatory','Observatory Hill');
     }else if(key==='settings'){
       title='Settings';
       body=`<label class="quality">Graphics quality<select data-setting="quality">${Object.keys(presets).map(p=>`<option ${s.quality===p?'selected':''}>${p}</option>`).join('')}</select></label>
@@ -131,9 +134,9 @@ export class Interface{
       ${toggle('motion','Head movement')}${toggle('captions','Announcement captions')}${toggle('muted','Mute audio')}
       <div class="setting-actions">${btn('fullscreen','Fullscreen')}${btn('back','Done',true)}</div>`;
     }else if(key==='guide'||key==='info'||key==='ticket'){
-      title=key==='ticket'?'Travel card':'Airport Line';
+      title=key==='ticket'?'Travel card':stop.line==='M2'?'Harbour Line':'Airport Line';
       const countdown=board.here?'Boarding now':g.player.aboard&&!g.sim.stopped?'Next stop · '+g.sim.next.name:'Next train in '+Math.floor(board.remaining/60)+':'+String(board.remaining%60).padStart(2,'0');
-      body=`<div class="board-info"><b class="m1">M1</b> ${g.player.aboard?STOPS[g.sim.routeEnd].name:board.destination.name}<small>${countdown}</small></div>${line}`;
+      body=`<div class="board-info"><b class="m1">${stop.line}</b> ${g.player.aboard?STOPS[g.sim.routeEnd].name:board.destination.name}<small>${countdown}</small></div>${line}`;
       if(key==='ticket')body+=`<div class="ticket"><strong>Travel card · ${g.trip.money()}</strong><span>Aurelia Metro</span><small>${g.trip.dayPass?'Day pass &nbsp; / &nbsp; All zones':'Pay as you go &nbsp; / &nbsp; '+FARE.toFixed(2)+' a ride'}</small></div>
       <p>${g.trip.dayPass?'Your day pass covers every ride today.':'Your card taps at the train doors: each ride costs '+FARE.toFixed(2)+'. A day pass covers every ride today.'}</p>${btn('pass',g.trip.dayPass?'Day pass on your card':'Buy a day pass · '+DAY_PASS.toFixed(2),true)}`;
       else body+=`<p>Follow the yellow paving to the M1. Walk through open doors or press E near a doorway. Face a free seat to sit down.</p>
@@ -145,7 +148,7 @@ export class Interface{
         '<p>Look for the two blue M1 signs beside the stalls to return to Old Market. Cross the arched bridge for the opposite quay.</p>':
         '<p>Both exits opposite the train lead to Market Square. Walk up the stairs, then continue past the stalls to Via Orlo and the canal.</p>':''}
       ${g.pass?'<div class="where">CITY PASS &nbsp; · &nbsp; ALL ZONES</div>':''}
-      ${g.world.residents?'<h3>Regulars now</h3><p>'+g.world.residents.people.map(a=>'<b>'+g.world.residents.info(a).name+'</b> · '+g.world.residents.where(a)).join('<br>')+'</p>':''}
+      ${g.world.residents?'<h3>Regulars now <small>· '+new Date(lifeNow()).toTimeString().slice(0,5)+' your time</small></h3><p>'+g.world.residents.people.map(a=>{const m=g.world.residents.mood(a.resident,g.trip);return '<b>'+g.world.residents.info(a).name+'</b> · '+g.world.residents.where(a)+(m.word!=='calm'?' · <i>'+m.word+'</i>':'')}).join('<br>')+'</p>':''}
       ${Object.keys(g.trip.friends).length?'<h3>Friends on the line</h3><p>'+Object.entries(g.trip.friends).map(([k,v])=>'<b>'+REGULARS[k].name+'</b> · '+'♥'.repeat(v.length)+'♡'.repeat(TOPICS.length-v.length)).join('<br>')+'</p>':''}
       ${g.trip.gifts.length?'<h3>Gifts</h3><p>'+g.trip.gifts.join('<br>')+(g.trip.voucher?'<br><i>The coffee voucher is still unused</i>':'')+'</p>':''}
       ${g.marketVisits.size?'<h3>Market Square</h3><p>'+[...g.marketVisits].map(i=>merchants[i].item+' · '+merchants[i].name).join('<br>')+'</p>':''}
@@ -185,11 +188,15 @@ export class Interface{
       const {who,line,times,a,id,answer}=g.talking;
       const heard=g.trip.friends[id]||[],n=heard.length;
       title=who.name;
-      body='<div class="where">'+who.role.toUpperCase()+' &nbsp; / &nbsp; LIVES BY '+who.home.toUpperCase()+'</div>'+
+      const mood=g.talking.mood,home=g.talking.home;
+      body='<div class="where">'+who.role.toUpperCase()+' &nbsp; / &nbsp; '+(home?'LIVES AT '+home.address.toUpperCase():'LIVES BY '+who.home.toUpperCase())+(mood&&mood.word!=='calm'?' &nbsp; / &nbsp; '+mood.word.toUpperCase():'')+'</div>'+
         '<div class="friendship">'+'♥'.repeat(n)+'♡'.repeat(TOPICS.length-n)+'<small>'+(n>=TOPICS.length?'Friends':n?'Getting to know each other':'Strangers')+'</small></div>'+
         '<blockquote class="said">“'+(answer?answer.line:line)+'”</blockquote>'+
+        (!answer&&mood?.line?'<blockquote class="said life mood"><small>'+(mood.arena?'AFTER THE ARENA':'TODAY')+'</small>“'+mood.line+'”</blockquote>':'')+
+        (!answer&&g.talking.news?.length?'<div class="news">'+g.talking.news.map(e=>'<blockquote class="said life"><small>'+e.when.toUpperCase()+'</small>“'+e.text+'”</blockquote>').join('')+'</div>':'')+
         (answer?.gift?'<div class="ticket"><strong>'+answer.gift.name+'</strong><span>'+answer.gift.text+'</span><small>A GIFT FROM '+who.name.split(' ')[0].toUpperCase()+' &nbsp; / &nbsp; SAVED IN YOUR LINE GUIDE</small></div>':'')+
-        (answer?'':'<p>'+g.world.residents.where(a)+'.'+(times>1?' You have talked '+times+' times today.':' The first time today.')+'</p>')+
+        (answer?'':'<p>'+g.world.residents.where(a)+'.'+(g.talking.until?' On the line until '+g.talking.until+', your time.':'')+(times>1?' You have talked '+times+' times today.':'')+
+          (g.talking.friends?.length?' Gets on '+g.talking.friends.map(f=>(f.v>0?'well':'badly')+' with '+f.name).join(', ')+'.':'')+'</p>')+
         (who.arena&&arena.online?(!arena.name?
           '<div class="arena-ask"><label>Your name in IronCrypt Arena <input id="arena-name" maxlength="24" autocomplete="off" spellcheck="false"></label>'+btn('arena-name','So '+who.arena+' remembers you there too')+'</div>':
           (()=>{const r=record(who.arena);if(!r)return '';const met=r.k+r.d+r.games>0;
@@ -227,7 +234,8 @@ export class Interface{
       title='Desk 0'+(desk+1);
       body='<div class="where">AURELIA AIR &nbsp; / &nbsp; BAG DROP</div>'+
         '<div class="ticket"><strong>'+f.city+'</strong><span>'+f.code+' &nbsp; · &nbsp; '+f.time+'</span><small>Gate '+gate+' &nbsp; / &nbsp; '+f.status+'</small></div>'+
-        (desk===0?pass(g)||'<p>Check in here for this flight. Your bag goes on the belt; you keep your boarding pass. Then the security lanes across the hall, Duty Free, and Gate A1 by the airfield windows.</p>'+btn('checkin','Check in for '+f.code,true):'<p>Only the A1 lounge is open for exploration on this concourse. Desk 01 checks in for it.</p>')+
+        (desk===0&&g.trip.flight?.stage==='missed'?pass(g)+'<p>You missed '+g.trip.flight.code+'. No charge: we will put you on the next flight to '+f.city+'.</p>'+btn('rebook','Rebook on the next flight',true):
+         desk===0?pass(g)||'<p>Check in here for this flight. Your bag goes on the belt; you keep your boarding pass. Then the security lanes across the hall, Duty Free, and Gate A1 by the airfield windows.</p>'+btn('checkin','Check in for '+f.code,true):'<p>Only the A1 lounge is open for exploration on this concourse. Desk 01 checks in for it.</p>')+
         btn('flights','All departures')+btn('back','Return',desk!==0||!!g.trip.flight);
     }else if(key==='heritage'){
       title='Old Market';
@@ -255,6 +263,8 @@ export class Interface{
       body=key==='gate'?'<div class="board-info"><b class="m1">A1</b> '+f.code+'<small>'+f.time+' &middot; '+f.status+'</small></div><h3>'+f.city+'</h3>'+(
         !fl?'<p>Boarding pass, please. Check in at desk 01 and go through security first.</p>'+btn('back','Return',true):
         fl.stage==='checked'?pass(g)+'<p>You have not been through security yet. The lanes run across the hall, just south of the check-in desks.</p>'+btn('back','Return',true):
+        fl.stage==='missed'?pass(g)+'<p>The doors have closed and the bridge is pulling back from the aircraft. Desk 01 will put you on the next flight, free of charge.</p>'+btn('back','Return',true):
+        fl.stage==='screened'&&fl.departure!=null&&g.sim.t<fl.departure-701?pass(g)+'<p>Boarding starts at '+clockAt(fl.departure-701).slice(0,2).join(':')+'. Take a seat by the window; the gate staff will call you.</p>'+btn('waitboard','Sit and wait for boarding',true)+btn('back','Return'):
         fl.stage==='screened'?pass(g)+'<p>Your boarding pass is scanned at the gate. The bridge leads to the aircraft at stand A1.</p>'+btn('board','Board '+fl.code+' to '+fl.city,true)+btn('back','Not yet'):
         pass(g)+'<p>Your pass has been scanned. The doors behind the desk are open: walk through the connector and down the jet bridge to the aircraft door.</p>'+btn('back','Return',true)):
        '<p>Our house espresso, a little hot milk and a view over the airfield.</p>'+btn('coffee-take',(g.coffee?'Another coffee · ':'Buy a coffee · ')+PRICES.coffee.toFixed(2),true);
@@ -339,7 +349,8 @@ export class Interface{
     const el=$('message');el.textContent=text;el.hidden=false;this.msgUntil=performance.now()+ms;
   }
   arrive(name){
-    $('station').innerHTML='<b class="m1">M1</b>'+name;
+    const line=this.game.player.line||'M1';
+    $('station').innerHTML='<b class="m1'+(line==='M2'?' m2':'')+'">'+line+'</b>'+name;
     this.stationUntil=performance.now()+4650;
   }
   caption(text,duration=5000){
@@ -361,7 +372,7 @@ export class Interface{
     $('station').hidden=tour||!(now<this.stationUntil);
     $('wallet').hidden=tour;
     this.nameTags(tour);
-    const fl=g.trip.flight,w=g.trip.money()+(g.trip.dayPass?' · day pass':'')+' · '+g.trip.points+' pts'+(fl?' · '+fl.code+' '+({checked:'checked in',screened:'cleared, Gate A1',boarded:'on board'})[fl.stage]:'')+(g.trip.arrival?' · '+g.trip.arrival.code+' landed, bag on belt 1':'');
+    const fl=g.trip.flight,w=g.trip.money()+(g.trip.dayPass?' · day pass':'')+' · '+g.trip.points+' pts'+(fl?' · '+fl.code+' '+(fl.stage==='missed'?'missed · desk 01':fl.stage==='boarded'?'on board':(()=>{const left=fl.departure!=null?Math.max(0,Math.floor(fl.departure-90-g.sim.t)):null;return (fl.stage==='checked'?'checked in':'cleared')+(left!=null?' · gate closes in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'')})()):'')+(g.trip.arrival?' · '+g.trip.arrival.code+' landed, bag on belt 1':'');
     if(this.walletText!==w){$('wallet').innerHTML='<span>Card</span> '+w;this.walletText=w}
     $('caption').hidden=!g.settings.captions||!(now<this.capUntil)||!tour&&g.player.onStreet;
     if(tour){

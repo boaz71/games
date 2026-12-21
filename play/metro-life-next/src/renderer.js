@@ -63,7 +63,7 @@ export class Engine {
       uGlaze:val(null),uPane:val(0),uGlazeProject:val(new T.Matrix4()),
       uMirror:val(0),uQuality:val(1),uCapture:val(0),uProbes:val(0),uDirect:val(0),uResolution:val(new T.Vector2()),
       uTrain:val(0),uHead:val(1),uDoor:val(0),uWarning:val(0),uTime:val(0),uNight:val(0),uExposure:val(.918),
-      uStops:val(new T.Vector3(...STOPS.map(s=>s.z)))
+      uStops:val(new T.Vector3(...STOPS.map(s=>s.z))),uWest:val(new T.Vector2(...STOPS.filter(s=>s.id===3||s.id===4).map(s=>s.z))),uHarbour:val(new T.Vector3(...STOPS.filter(s=>s.line==='M2').map(s=>s.z)))
     };
     for(const type of ['solid','glass','shade','halo']){
       const transparent=type!=='solid';
@@ -114,7 +114,7 @@ export class Engine {
   // Probes are rendered from this instance of the station and car, once.
   bake(world,cached=null){
     const r=this.renderer, u=this.uniforms;
-    this.basin=world.basin;this.gardens=world.gardens;this.orlo=world.square;
+    this.basin=world.basin;this.gardens=world.gardens;this.orlo=world.square;this.west=world.districts.filter(z=>z!==world.gardens&&z!==world.square);
     exposeTerminal(this,world);
     const make=(x,y,z)=>{
       const rt=new T.WebGLCubeRenderTarget(FACE,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
@@ -142,19 +142,25 @@ export class Engine {
     this.gardens.parent.visible=false;
     this.orlo.parent.visible=false;
     this.rooms=world.stations.map(s=>{
-      this.bindSun(false,s.id===0,s.id===1);
+      this.bindSun(false,s.id);
       for(const zone of world.districts)zone.stairs.visible=s.id===zone.id;
       for(const t of world.stations)t.parent.visible=s===t;
       sky.visible=s.id===2;
       return make(s.probeX??3.73,1.53,s.z+2.4);
     });
     for(const s of world.stations)s.parent.visible=false;
-    this.bindSun(false,false,true);this.orlo.parent.visible=true;
+    this.bindSun(false,1);this.orlo.parent.visible=true;
     this.orlo.stairs.visible=true;
     this.canal=make(48.18,9.127,309.82);
     this.orlo.stairs.visible=false;
     this.orlo.parent.visible=false;
-    this.bindSun(false,true);this.gardens.parent.visible=true;
+    this.westProbes={};
+    for(const zone of this.west){
+      this.bindSun(false,zone.id);zone.parent.visible=true;zone.stairs.visible=true;
+      this.westProbes[zone.id]=make(32.34,9.01,zone.z+13.7);
+      zone.parent.visible=false;zone.stairs.visible=false;
+    }
+    this.bindSun(false,0);this.gardens.parent.visible=true;
     this.gardens.stairs.visible=true;
     this.square=make(32.34,9.01,13.7);
     this.gardens.stairs.visible=false;
@@ -199,11 +205,12 @@ export class Engine {
     const near=STOPS.reduce((a,b)=>Math.abs(c.position.z-a.z)<Math.abs(c.position.z-b.z)?a:b);
     const coast=this.basin.parent.visible;
     const oldTown=this.orlo.parent.visible;
-    const outside=(this.gardens.parent.visible||oldTown)&&(c.position.x>18.18||c.position.y>7.364);
-    this.bindSun(coast,near.id===0,near.id===1);
+    const westZone=this.west.find(z=>z.parent.visible);
+    const outside=(this.gardens.parent.visible||oldTown||!!westZone)&&(c.position.x>18.18||c.position.y>7.364);
+    this.bindSun(coast,near.id);
     const far=coast?259:outside?154:near.id===2?Math.max(182,preset.range*1.66):preset.range;
     if(c.far!==far){c.far=far;c.updateProjectionMatrix()}
-    u.uRoom.value=coast?this.harbour.texture:outside?(oldTown?this.canal:this.square).texture:(this.rooms[near.id]||this.rooms[0]).texture;
+    u.uRoom.value=coast?this.harbour.texture:outside?(oldTown?this.canal:westZone?(this.westProbes?.[westZone.id]||this.square):this.square).texture:(this.rooms[near.id]||this.rooms[0]).texture;
     u.uTrain.value=state.z;u.uHead.value=state.direction;u.uDoor.value=state.doors;u.uTime.value=state.t;u.uWarning.value=state.warning?1:0;
     r.info.reset();
     this.casters?.render();
@@ -217,7 +224,7 @@ export class Engine {
     // Terrazzo is excluded from the mirror layer. Keep the wall plinths
     // just below the platform too. The low-resolution reflection is filtered
     // across their contact line and would otherwise sample the city behind it.
-    u.uReflectY.value=showWater?tidal:near.id<2?-.14:.022;
+    u.uReflectY.value=showWater?tidal:near.id!==2?-.14:.022;
     const showMirror=!coast&&!outside&&this.mirror&&c.position.y>.11&&c.position.y<9.8&&c.position.x>1.2&&c.position.x<34&&STOPS.some(s=>Math.abs(s.z-c.position.z)<47);
     u.uMirror.value=0;
     this.windows(state);

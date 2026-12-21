@@ -6,12 +6,13 @@ import {World} from './world.js';
 import {populate,loadCast} from './crowd.js';
 import {SoundScene} from './sound.js';
 import {Art} from './graphics.js';
-import {tripAt,boardAt,STOPS} from './timetable.js';
+import {tripAt,boardAt,STOPS,lineOf,M2} from './timetable.js';
 import {Player,START} from './player.js';
 import {Interface,readSettings} from './ui.js';
 import {directTour,TOUR_DURATION} from './tour.js';
 import {clamp,mix} from './math.js';
 import {Trip,FARE,DAY_PASS,PRICES,DUTY_FREE} from './trip.js';
+import {life,whereNow,eventsOn,newsFor,dayOf} from './life.js';
 import {Residents} from './residents.js';
 import {gateAt} from './departures.js';
 import {flow,PLAN} from './flow.js';
@@ -42,9 +43,9 @@ class Experience{
     this.input();
   }
   chooseStart(name){
-    const station=({airport:2,market:1,'market-exit':1,square:1})[name];
+    const station=({airport:2,market:1,'market-exit':1,square:1,lanterns:3,'lantern-row':3,kiln:4,'kiln-hill':4,interchange:5,harbour:6,'harbour-gate':6,observatory:7,'observatory-hill':7})[name];
     this.startId=Number.isInteger(station)?station:0;
-    this.streetStart=name==='gardens'||name==='square';
+    this.streetStart=['gardens','square','lanterns','kiln','harbour','observatory'].includes(name);
     this.exitStart=name==='exit'||name==='market-exit';
     this.time=this.startId===2?135.8:this.startId===1?69.74:-2.88;
     const p=this.player;
@@ -54,13 +55,26 @@ class Experience{
     }else if(this.exitStart){
       Object.assign(p,{x:6.881,z:14.749+STOPS[this.startId].z,yaw:-Math.PI/2,pitch:.223});
     }else if(this.streetStart){
-      Object.assign(p,this.startId===0?
+      const west=this.world.districts.find(z=>z.id===this.startId&&this.startId>2);
+      Object.assign(p,west?{x:30.474,z:16.825+west.z,elevation:west.level,yaw:-.342,pitch:-.027}:this.startId===0?
         {x:30.474,z:16.825,elevation:this.world.gardens.level,yaw:-.342,pitch:-.027}:
         {x:29.9,z:336.8,elevation:this.world.square.level,yaw:-1.19,pitch:.016});
     }else if(this.startId===1){
       Object.assign(p,{x:3.367,z:347.816,yaw:-.172,pitch:-.057});
     }
-    this.sim=tripAt(this.time);
+    this.sim=this.lineSim();
+  }
+  // The train of the line the player is on (or last got off).
+  lineSim(time=this.time){return lineOf(this.player.stationId).tripAt(time)}
+  // Changing lines at Central Plaza keeps the same place on the other platform.
+  transfer(){
+    const p=this.player,from=STOPS[p.stationId],to=STOPS[from.change];
+    if(to==null||p.aboard)return;
+    p.stationId=to.id;p.z+=to.z-from.z;
+    if(p.x>9.03)p.x=8.4;
+    this.sim=this.lineSim();this.redraw=true;
+    this.ui.toast((to.line==='M2'?'M2  ·  Harbour Line':'M1  ·  Airport Line')+'  ·  '+to.name,3200);
+    this.mission('change');
   }
   resize(){
     this.engine.resize(this.settings.quality,innerWidth,innerHeight,this.qa);
@@ -105,6 +119,14 @@ class Experience{
     }catch(err){console.warn('Audio unavailable',err)}
   }
   action(what,hint) {
+    if(what==='transfer'){this.transfer();return}
+    if(what.startsWith?.('home:')){
+      const k=this.world.residents?.knock(what.slice(5));if(!k)return;
+      const first=k.who.name.split(' ')[0];
+      this.ui.toast(k.open?first+' is at home · '+k.home.address:'Nobody answers at '+k.home.address+' · '+first+' is '+k.where+(k.back?' · back on the M1 at '+k.back:''),4200);
+      this.mission('knock');
+      return;
+    }
     if(what==='talk'&&hint?.resident){
       this.talking={...this.world.residents.talk(hint.resident,this.trip),a:hint.resident,answer:null};
       if(this.talking.who.arena)arenaMeet(this.talking.who.arena,'talk',{where:this.player.aboard?'the M1':this.player.onStreet?this.player.station.exit:this.player.station.name});
@@ -143,7 +165,7 @@ class Experience{
     const p=this.player;
     if(['enter','restart','tour'].includes(what))this.enableAudio();
     if(what==='enter'||what==='restart'){
-      if(what==='restart'){p.reset();this.time=-14;this.sim=tripAt(this.time)}
+      if(what==='restart'){p.reset();this.time=-14;this.sim=this.lineSim()}
       this.mode='play';this.hidden=false;this.resume();
       this.ui.arrive(p.onStreet?p.station.exit:STOPS[p.stationId].name);
       this.ui.tutorialUntil=performance.now()+7500;
@@ -175,9 +197,9 @@ class Experience{
       if(document.pointerLockElement)document.exitPointerLock();
       this.resume();
     }else if(what==='wait'&&!p.aboard){
-      const next=boardAt(STOPS[p.stationId],this.time);
+      const next=lineOf(p.stationId).boardAt(STOPS[p.stationId],this.time);
       if(!next.here)this.time+=Math.max(0,next.remaining-12);
-      this.sim=tripAt(this.time);this.ui.arrive(p.onStreet?p.station.exit:STOPS[p.stationId].name);this.resume();
+      this.sim=this.lineSim();this.ui.arrive(p.onStreet?p.station.exit:STOPS[p.stationId].name);this.resume();
     }else if(what==='newtrip'){
       this.trip.reset();this.pass=this.coffee=this.guidebook=false;this.marketVisits.clear();
       this.ui.open('missions');this.ui.toast('A new trip  ·  '+this.trip.money()+' on your card');
@@ -201,14 +223,25 @@ class Experience{
       if(!this.trip.buy(item.price,item.name+' (Aurelia Duty Free)'))return this.short();
       this.resume();this.ui.toast(item.name+'  ·  '+this.trip.money(item.price)+'  ·  in your bag',3200);
     }else if(what==='checkin'){
-      const f=gateAt(this.sim.t);
-      if(f.status==='Closed')return this.ui.toast('Check-in for '+f.code+' has closed');
+      let f=gateAt(this.sim.t);
+      if(f.status==='Closed'){       // too late for this one: the next A1 flight, an hour later
+        this.ui.toast('Check-in for '+f.code+' has closed  ·  you are on the next flight',3500);
+        f=gateAt(f.departure+1);
+      }
       this.trip.checkIn(f,code=>this.world.stations[2].seats.some(q=>q.cabin===code&&q.occupied));this.ui.open('drop0');this.mission('checkin');
     }else if(what==='drink'){
       this.coffee=false;this.ui.open('security');this.ui.toast('Coffee finished  ·  no liquids in your bag');
     }else if(what==='screen'){
       if(!this.trip.screen())return;
       this.resume();this.ui.toast('Cleared security  ·  Gate A1 is beside the glass wall',3600);this.mission('security');
+    }else if(what==='waitboard'){
+      // sit at the gate until boarding begins (701 s before departure, departures.js)
+      const fl=this.trip.flight;if(!fl?.departure)return;
+      const start=fl.departure-701+3;
+      if(this.time<start){this.time=start;this.sim=this.lineSim()}
+      this.ui.open('gate');this.ui.toast('Boarding has started  ·  '+fl.code+' to '+fl.city,3000);
+    }else if(what==='rebook'){
+      this.trip.endFlight();this.ui.open('drop0');
     }else if(what==='board'){
       if(!this.trip.board())return;
       this.resume();this.ui.toast('Boarding pass scanned  ·  the doors are open, walk down the jet bridge',4200);
@@ -249,7 +282,7 @@ class Experience{
     if(!p.aboard&&was&&p.stationId===2&&this.rodeFrom!==2)this.mission('airport');
     if(p.aboard&&p.seat)this.mission('seat');
     if(p.cab)this.mission('front');
-    if(p.onStreet)this.mission(p.stationId===1?'market':'gardens');
+    if(p.onStreet)this.mission(['gardens','market',null,'lanterns','kiln',null,'harbour','observatory'][p.stationId]);
     this.wasAboard=p.aboard;
   }
   // flow.js: what the doors and barriers of the airport let through now
@@ -257,6 +290,13 @@ class Experience{
     const st=this.trip.flight?.stage,p=this.player;
     flow.screened=st==='screened'||st==='boarded';flow.boarded=st==='boarded';
     flow.arriving=!!this.trip.arrival;this.world.stations[2].claimMine=flow.arriving;
+    // the flight does not wait: the gate closes 90 s before departure
+    const fl=this.trip.flight;
+    if(fl?.departure!=null&&(st==='checked'||st==='screened')&&this.sim.t>fl.departure-90){
+      this.trip.miss();
+      this.say('Gate A1 is now closed. Passengers for flight '+fl.code+' who have not boarded, please see desk 01.');
+      this.ui.toast('You missed '+fl.code+'  ·  desk 01 puts you on the next flight',4500);
+    }
     if(p.stationId===2&&!p.aboard){
       const z=p.z-STOPS[2].z;
       if(p.x>PLAN.wall+.05&&z<PLAN.line)flow.airside=true;
@@ -290,7 +330,7 @@ class Experience{
       this.nextCall=t+(f.status==='Final call'?60:120);
       line=f.status==='Final call'?'Final call for flight '+f.code+' to '+f.city+', gate A1.':'Flight '+f.code+' to '+f.city+' is boarding at gate A1.';
     }
-    if(!line&&t>(this.nextGeneral??(this.nextGeneral=t+70))){
+    if(!line&&t>(this.nextGeneral??(this.nextGeneral=t+70))&&performance.now()-(this.lastSayAt||0)>20000){   // (never on top of another call)
       this.nextGeneral=t+150;
       const general=[
         'Please keep your baggage with you at all times. Unattended baggage may be removed.',
@@ -304,7 +344,7 @@ class Experience{
     this.say(line);
   }
   say(line){
-    this.lastCall=line;
+    this.lastCall=line;this.lastSayAt=performance.now();
     this.ui.caption(line,Math.max(5000,line.length*70));
     this.chime();
     try{
@@ -327,7 +367,7 @@ class Experience{
     });
   }
   endTour(){
-    Object.assign(this,this.beforeTour);this.sim=tripAt(this.time);this.ui.capUntil=0;this.redraw=true;
+    Object.assign(this,this.beforeTour);this.sim=this.lineSim();this.ui.capUntil=0;this.redraw=true;
     if(this.mode==='play'){this.open('pause');return}
     this.resume();
   }
@@ -426,7 +466,7 @@ class Experience{
       sim=shot.sim;this.time=sim.t;this.tourLabel=shot.label;
       c.fov=shot.fov;c.position.set(...shot.eye);c.lookAt(...shot.at);
     }else{
-      this.time+=dt;sim=tripAt(this.time);
+      this.time+=dt;sim=this.lineSim();
       const key=this.keys;
       const yaw=Number(key.has('ArrowRight'))-Number(key.has('ArrowLeft'));
       const pitch=Number(key.has('ArrowDown'))-Number(key.has('ArrowUp'));
@@ -442,7 +482,9 @@ class Experience{
       else if(sim.stopped&&!this.sim.stopped&&!this.player.onStreet&&(this.player.aboard||this.player.stationId===sim.stop.id))this.ui.arrive(sim.stop.name);
     }
     c.updateProjectionMatrix();
-    this.world.update(sim,this.mode==='play'&&!this.player.free&&!this.player.aboard?this.player:null);
+    // The M1 drives the crowd; the line the player is on drives the signs.
+    const m1=sim.line==='M2'?tripAt(sim.t):sim;
+    this.world.update(m1,this.mode==='play'&&!this.player.free&&!this.player.aboard?this.player:null,M2.tripAt(sim.t),sim);
     this.sound?.update(sim,this.sim,c,this.player,this.mode);
     if(this.ambience&&this.mode!=='welcome')this.ambience.update(c.position,placeOf(c.position),sim);
     this.sim=sim;e.draw(sim);
@@ -472,7 +514,7 @@ async function boot(){
     // Give the browser a chance to paint between the heavier tasks.
     await new Promise(resolve=>setTimeout(resolve,22));
   };
-  const locationName=new Map([['market','Old Market'],['market-exit','Old Market'],['square','Market Square'],['airport','Airport Terminal'],['gardens','Civic Gardens']]).get(params.get('start'))||'Central Plaza';
+  const locationName=new Map([['lanterns','Lantern Row'],['lantern-row','Lantern Row'],['kiln','Kiln Hill Park'],['kiln-hill','Kiln Hill'],['interchange','Central Plaza · M2'],['harbour','Harbour Gate'],['harbour-gate','Harbour Gate'],['observatory','Observatory Hill'],['observatory-hill','Observatory'],['market','Old Market'],['market-exit','Old Market'],['square','Market Square'],['airport','Airport Terminal'],['gardens','Civic Gardens']]).get(params.get('start'))||'Central Plaza';
   const stages={},mark=phase=>stages[phase]=Math.round(performance.now());
   mark('modules');
   const probes=params.get('probes')==='live'?null:loadProbes();
@@ -519,7 +561,7 @@ async function boot(){
   loading.hidden=true;
   mark('firstFrame');
   if(qa){
-    window.metro={view,engine:e,world,game,tripAt,directTour,stages};
+    window.metro={view,engine:e,world,game,tripAt,directTour,stages,life:{state:life,whereNow,eventsOn,newsFor,dayOf}};
     console.log('Loading (ms) '+JSON.stringify(stages));
   }
   else game.run();

@@ -26,7 +26,7 @@ The remaining rail layers, fans, switch sounds, footsteps, door tones and announ
 
 ## Announcements
 
-17 original English lines in [lines.json](assets/sound/lines.json) were synthesized offline with the [Piper Alba medium voice](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/alba/medium/MODEL_CARD). The content was trimmed and normalized, with filtering and reverberation applied by the game. Credit for the Alba training corpus goes to Cássia Valentini-Botinhao and Junichi Yamagishi, University of Edinburgh, 2019, [DOI 10.7488/ds/2506](https://doi.org/10.7488/ds/2506), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the rendered announcements are needed at runtime. The voice model, corpus and synthesis engine are excluded.
+32 original English lines in [lines.json](assets/sound/lines.json) were synthesized offline with the [Piper Alba medium voice](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/alba/medium/MODEL_CARD). The content was trimmed and normalized, with filtering and reverberation applied by the game. Credit for the Alba training corpus goes to Cássia Valentini-Botinhao and Junichi Yamagishi, University of Edinburgh, 2019, [DOI 10.7488/ds/2506](https://doi.org/10.7488/ds/2506), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the rendered announcements are needed at runtime. The voice model, corpus and synthesis engine are excluded.
 
 ## Development tools
 

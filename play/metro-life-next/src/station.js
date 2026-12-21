@@ -59,8 +59,8 @@ export function platformFloor(e,parent,floor=stone,far=9.43){
     a.build('End rail',parent);
   }
 }
-function tileWall(k,x,z,len,to) {
-  const bands=[[-1.31,-.17,concrete],[-.17,.17,baseTile],[.17,.505,cobalt],[.505,2.546,glazed],[2.546,2.886,cobalt],[2.886,3.91,glazed]];
+function tileWall(k,x,z,len,to,accent=cobalt) {
+  const bands=[[-1.31,-.17,concrete],[-.17,.17,baseTile],[.17,.505,accent],[.505,2.546,glazed],[2.546,2.886,accent],[2.886,3.91,glazed]];
   for(const [low,high,m] of bands) {
     const a=z-len*.5,b=z+len*.5;
     k.quad(m,[x,high,a],[x,high,b],[x,low,b],[x,low,a],[[a,-high],[b,-high],[b,-low],[a,-low]],[.91,.91,.96,.96]);
@@ -75,10 +75,10 @@ function roofPatch(k,m,low,high,yoff,z0,z1,n=36){
     return {p:[x,ceiling(x)+yoff,z],u:x,v:z,ao:.88+.12*Math.sin(Math.PI*u)};
   });
 }
-function shell(e,parent) {
+function shell(e,parent,accent=cobalt) {
   const k=e.kit();
-  tileWall(k,-2.19,0,80,1);
-  for(const [a,b] of [[-40,-19],[-13,13],[19,40]])tileWall(k,9.43,(a+b)/2,b-a,-1);
+  tileWall(k,-2.19,0,80,1,accent);
+  for(const [a,b] of [[-40,-19],[-13,13],[19,40]])tileWall(k,9.43,(a+b)/2,b-a,-1,accent);
   roofPatch(k,roof,-2.23,9.48,0,-40,40,54);
   for(const x of [-1.985,-1.55,-.41,.975,2.315,2.936,4.46,5.04,6.68,7.39,8.94,9.25]){
     k.box(ribs,x,ceiling(x)-.033,0,.04,.071,80);
@@ -178,7 +178,7 @@ export function lightbox(e,parent,key,x,y,z,yaw,w,h,frame=steel) {
 export function wayfinding(e,parent,id) {
   for(const z of [-32,-8,8,24])hanging(e,parent,5.333,3.148,z,3.285,.679,'station'+id);
   for(const z of [-24,0,32])hanging(e,parent,4.68,3.073,z,2.505,.636,'board'+id);
-  for(const z of [-16,16])hanging(e,parent,7.62,2.78,z,2.61,.522,'exit');
+  for(const z of [-16,16])hanging(e,parent,7.62,2.78,z,2.61,.522,STOPS[id].line==='M2'&&STOPS[id].change!=null?'toM1':'exit');
   for(const [i,z] of seq(-36,36,6).entries()){
     if(i%3===1)lightbox(e,parent,'station'+id,-2.085,1.656,z,HALF,3.36,.695);
     else lightbox(e,parent,'poster'+([0,1,5,2,1,7,1,3,4,3,0,6,0][i]),-2.086,1.478,z,HALF,1.222,1.929);
@@ -188,18 +188,53 @@ export function wayfinding(e,parent,id) {
     lightbox(e,parent,map?'map':'poster'+[6,0,0,4,0,7,2,0,5,1][j],9.326,1.534,z,-HALF,map?1.211:1.18,1.818);
   }
 }
-export function central(e,world) {
-  const s=STOPS[0],parent=e.group(s.name);
+// Central Plaza, and the same metre grid for the neighbourhood stops on the
+// western extension: each keeps its own band colour on the tiles.
+export const accents={3:mat(0x9a4a2a,'porcelain',1.36,.2,.12),4:mat(0x2f6b3a,'porcelain',1.36,.2,.12),
+  5:mat(0x0f6f7a,'porcelain',1.36,.2,.12),6:mat(0x0f6f7a,'porcelain',1.36,.2,.12),7:mat(0x0f6f7a,'porcelain',1.36,.2,.12)};
+export function central(e,world,id=0) {
+  const s=STOPS[id],parent=e.group(s.name);
+  parent.position.z=s.z;
   const station={...s,parent,blocks:[],seats:[],items:[],stairs:[],clocks:[]};
   platformFloor(e,parent);
-  shell(e,parent);
+  shell(e,parent,accents[id]||cobalt);
   columns(e,parent);
-  wayfinding(e,parent,0);
-  for(const z of [-29,-3,22])station.items.push({x:9.17,z,action:'map'});
+  wayfinding(e,parent,id);
+  for(const z of [-29,-3,22])station.items.push({x:9.17,z:s.z+z,action:'map'});
   for(const z of seq(-36,36,8))station.blocks.push({x:columnX,z,r:.339});
-  platformFurniture(e,station);
+  // The M2 half of the interchange has no street of its own: its two stair
+  // openings are passages to the M1 platform instead.
+  if(s.change!=null&&s.line==='M2')transferPassages(e,station);
+  else if(s.change!=null)changeSign(e,station,-11.9);
+  platformFurniture(e,station,!(s.change!=null&&s.line==='M2'));
   publicClock(e,station,4.762,3.12,-13.7);
   publicClock(e,station,4.762,3.12,18.32);
   world.stations.push(station);
   return station;
+}
+
+// Changing lines at Central Plaza: walk into a passage (M2 side) or up to the
+// sign on the platform wall (M1 side) and press E. The two platforms share the
+// same grid, so the change keeps you at the same place on the other one.
+const passageFloor=mat(0xcfc9bd,'stone',2.16,.3,.06);
+export function changeSign(e,s,z){
+  lightbox(e,s.parent,'change'+s.line,9.326,1.62,z,-HALF,2,.75);
+  s.items.push({x:9.0,z:s.z+z,action:'transfer'});
+}
+function transferPassages(e,s){
+  const k=e.kit();
+  for(const z of [-16,16]){
+    k.floor(passageFloor,11.6,0,z,4.4,6);
+    for(const f of sides){
+      k.box(glazed,11.6,1.9,z+f*3.05,4.4,3.8,.1);
+      k.box(cobalt,11.6,.34,z+f*2.99,4.4,.33,.02);
+    }
+    k.box(glazed,13.85,1.9,z,.1,3.8,6.2);
+    k.box(roof,11.6,3.8,z,4.6,.1,6.2);
+    k.box(ceilingLight,11.6,3.72,z,3.6,.03,.4);
+    lightbox(e,s.parent,'changeM2',13.79,1.7,z,-HALF,3.6,1.35);
+    s.items.push({x:13.2,z:s.z+z,action:'transfer'});
+  }
+  k.build('Transfer passages to the M1',s.parent);
+  s.bounds=(x,z,r)=>x<=9.034||x<13.75-r&&Math.abs(Math.abs(z)-16)<2.98-r;
 }

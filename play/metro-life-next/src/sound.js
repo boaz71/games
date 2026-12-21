@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {clamp,mix,smooth,random} from './math.js';
 import {STOPS} from './timetable.js';
-import {cues,sinceEvent} from './cues.js';
+import {cuesFor,sinceEvent} from './cues.js';
 import {outdoorSamples} from './outdoor-sound.js';
 import {ferryAt} from './ferry.js';
 import {streetCarAt} from './streetcar.js';
@@ -182,7 +182,7 @@ export class SoundScene{
 events(sim,state,t,seek){
     const {station,inside,level,pan,indoor}=state;
     const elapsed=seek?.005:sim.t-this.last;
-    for(const event of cues){
+    for(const event of cuesFor(sim.line)){
       const {source,sound,rate}=event;
       const delta=sinceEvent(sim.t,event);
       const late=seek&&seekable.has(sound)&&delta<12.3;
@@ -233,9 +233,9 @@ events(sim,state,t,seek){
     const pos=this.eye.copy(camera.position),{x,z}=pos;
     this.right.set(1,0,0).applyQuaternion(camera.quaternion);
     const station=nearStop(z);
-    const street=station.id<2?smooth(14.4,25.74,x)*smooth(3.8,7.9,pos.y):0;
+    const street=station.id!==2?smooth(14.4,25.74,x)*smooth(3.8,7.9,pos.y):0;
     const market=station.id===1?street:0,park=street-market;
-    const hall=market/(1+.013*(x-38.52)**2+.012*Math.max(0,Math.abs(z-320)-9)**2);
+    const hall=market/(1+.013*(x-38.52)**2+.012*Math.max(0,Math.abs(z-station.z)-9)**2);
     const indoor=(1-street)*(1-smooth(36,46,Math.abs(z-station.z))),airport=station.id===2?indoor:0;
     const dz=z-sim.z,behind=Math.max(0,Math.abs(dz)-23);
     const inside=(1-smooth(1.16,1.725,Math.abs(x)))*(1-smooth(23.15,24.06,Math.abs(dz)))*(1-smooth(2.3,3.12,pos.y));

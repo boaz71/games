@@ -7,6 +7,7 @@ import {traveller,pedestrian} from './journeys.js';
 import {HALF} from './math.js';
 import {luggage} from './furniture.js';
 import {mat} from './materials.js';
+import {HOMES,CAST} from './homes.js';
 
 const rust=[1.466,.389,.157],indigo=[.33,.642,1.46],denim=[.317,.637,.81];
 function book(e,a){
@@ -395,6 +396,48 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
       [44,87,[[88.054,27.458],[89.208,20.73],[89.183,12.247],[89.467,5.38],[88.931,-8.098],[89.176,-19.635],[89.886,-26.32]],HALF,-HALF],
       [101,146,[[89.886,-26.32],[89.461,-15.852],[89.063,-6.273],[89.367,7.881],[89.344,17.058],[88.054,27.458]],-HALF,HALF]
     ]);
+  }
+
+  // The new stops and streets (western extension, Harbour Line): a few people
+  // waiting on each platform and out in each neighbourhood.
+  const tints=[[.55,.72,1.4],[1.2,.8,.6],[.62,.75,.95],[1.5,.6,.3],[.7,1.1,1.5],[.9,.9,.9],[1.3,.5,.45],[.8,1.2,.7]];
+  for(const [n,s] of [3,4,5,6,7].map(i=>world.stations[i]).filter(Boolean).entries()){
+    const pick=j=>(n*5+j*3)%15,tint=j=>tints[(n+j)%tints.length];
+    anchor(s,pick(0),3.3,-12.4+n,-HALF+.2,{look:.2,bow:.05,lookTint:tint(0)});
+    anchor(s,pick(1),6.7,18.6-n*.7,-HALF-.4,{look:-.25,lookTint:tint(1)});
+    if(n%2===0)roller(s,7.2,19.3-n*.7,0x5a3d2b,.3);
+    sit(s,pick(2),8.5,-7,{bow:.2,paper:n%2===1,lookTint:tint(2)});
+    sit(s,pick(3),8.5,26.5,{look:.3,bow:.1,lookTint:tint(3)});
+  }
+  const outside=[[world.lanterns,[[31,-8,.6],[38.5,6,-2.4],[24.6,24,2.9]],[[36.4,-23],[44,18]]],
+    [world.kiln,[[33.2,-4.5,1.1],[38.4,10,-1.8],[26.4,20.5,-.4]],[[37.6,-6.4],[43.2,0]]],
+    [world.harbour,[[45.8,-20,HALF],[40,8,-.8],[45.6,4,HALF+.3]],[[44.6,-12],[36,22]]],
+    [world.hill,[[34,-2.2,1.4],[40,-9,.2],[27,14,2.2]],[[36,-4.2],[44,12]]]];
+  for(const [n,[street,standing,seats]] of outside.entries()){
+    if(!street)continue;
+    standing.forEach(([x,z,yaw],j)=>anchor(street,(n*4+j*5+2)%15,x,z,yaw,{look:(j-1)*.2,bow:.04+j*.03,lookTint:tints[(n*3+j)%tints.length]}));
+    seats.forEach(([x,z],j)=>sit(street,(n*3+j*7+1)%15,x,z,{bow:.15,lookTint:tints[(n+j*2)%tints.length]}));
+  }
+
+  // People strolling across the new squares: out along one lane and back.
+  const lanes={3:[42.5,28.5],4:[41.2,29],6:[42.6,31],7:[42.6,33]};
+  for(const [n,[sid,[xa,xb]]] of Object.entries(lanes).entries()){
+    const s=world.stations[sid];if(!s?.street)continue;
+    for(const [j,x] of [xa,xb].entries()){
+      const z0=j?25:-27,z1=-z0,id=(n*5+j*7+4)%15,lead=n*9+j*31;
+      walkers.push(pedestrian(world,lib,id,{stride:1.12+.05*j,seed:71.3+n*11+j*5,street:true,lookTint:[[.7,.8,1.1],[1.2,.8,.6],[.62,.75,.95],[1.5,.6,.3]][(n+j)%4]},sid,lead,104,[
+        [lead,lead+48,[[x,z0],[x+.05,z0*.5],[x,0],[x-.05,z1*.5],[x,z1]],null,null],
+        [lead+52,lead+100,[[x,z1],[x-.05,z1*.5],[x,0],[x+.05,z0*.5],[x,z0]],null,null]]));
+    }
+  }
+  // Each regular's double at their own front door (residents.js shows it while they are at home).
+  const tintOf={vesper:{lookTint:[.401,.648,.826],scale:.969},teo:{lookTint:[.526,.687,.914],scale:1.03}};
+  for(const [id,h] of Object.entries(HOMES)){
+    const street=world.districts?.find(z=>z.id===h.station);if(!street)continue;
+    const out=h.yaw===0?1:-1;
+    const a=anchor(street,CAST[id],h.door[0]+.15,h.door[1]+out*.7,h.yaw,{look:.15,bow:.03,...(tintOf[id]||{})});
+    a.homeOf=id;a.street=street;a.actor.visible=false;
+    street.blocks.at(-1).open=()=>!a.actor.visible;
   }
 
   return {lib,actors,walkers,anchor,roller,sit,

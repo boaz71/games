@@ -96,6 +96,8 @@ uniform float uNight;
 uniform float uExposure;
 uniform float uCoast, uReflectY;
 uniform vec3 uStops;
+uniform vec2 uWest;
+uniform vec3 uHarbour;
 ${tone}
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float v){return v*v;}
@@ -316,12 +318,15 @@ void main(){
   vec3 flatN=normalize(wn)*sign(dot(wn,V));
   float grazing=pow(1.-nv,5.);
   vec3 offset=abs(uStops-p.z);
-  float zmin=min(offset.x,min(offset.y,offset.z));
+  vec2 westOffset=abs(uWest-p.z);
+  vec3 harbourOffset=abs(uHarbour-p.z);
+  float westMin=min(min(westOffset.x,westOffset.y),min(harbourOffset.x,min(harbourOffset.y,harbourOffset.z)));
+  float zmin=min(min(offset.x,min(offset.y,offset.z)),westMin);
   float station=1.-smoothstep(38.,42.,zmin);
   float market=1.-smoothstep(39.,42.,offset.y);
   float estuary=uCoast*max(max(1.-smoothstep(79.2,80.88,abs(p.z-480.)),smoothstep(2.12,2.28,abs(p.x))),smoothstep(3.38,4.6,p.y));
   // Use the outdoor lighting on the second flight and the surface.
-  estuary=max(estuary,step(min(offset.x,offset.y),118.)*max(smoothstep(7.16,7.39,p.y),smoothstep(15.4,20.72,p.x)));
+  estuary=max(estuary,step(min(min(offset.x,offset.y),westMin),118.)*max(smoothstep(7.16,7.39,p.y),smoothstep(15.4,20.72,p.x)));
   float airport=(1.-uCoast)*max(1.-smoothstep(39.,44.,offset.z),step(9.38,p.x)*(1.-smoothstep(162.,207.,offset.z)));
   float inside= (1.-step(1.395,abs(p.x)))*(1.-step(22.28,abs(p.z-uTrain)))*step(-.025,p.y)*step(p.y,2.53);
   float zone=max(max(station,inside),max(airport,estuary));

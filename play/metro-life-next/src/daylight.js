@@ -151,9 +151,14 @@ export function exposeTerminal(e,world){
   e.sunWater=map(world.basin.parent,new T.Vector3(0,0,world.basin.parent.position.z),3072,1536,145,63,-47,253);
   e.sunSquare=map(world.gardens.parent,new T.Vector3(32,8.78,0),3072,1536,43,30,-12,135);
   e.sunOrlo=map(world.square.parent,new T.Vector3(54,8.86,320),3072,1536,65,31,-18,141);
+  // The western neighbourhoods (Lantern Row, Kiln Hill), one map each.
+  e.sunWest={};
+  for(const zone of [world.lanterns,world.kiln,world.harbour,world.hill])if(zone)e.sunWest[zone.id]=map(zone.parent,new T.Vector3(36,8.8,zone.z),2048,1024,48,30,-12,135);
   e.scene.overrideMaterial=null;depth.dispose();
-  e.bindSun=(coast,gardens=false,market=false)=>{
-    const m=coast?e.sunWater:market?e.sunOrlo:gardens?e.sunSquare:e.sunMain;
+  // which: the station whose street is in view (0 Civic Gardens, 1 Market
+  // Square, 3 and 4 the western neighbourhoods); anything else is the terminal.
+  e.bindSun=(coast,which=-1)=>{
+    const m=coast?e.sunWater:which===1?e.sunOrlo:which===0?e.sunSquare:e.sunWest[which]||e.sunMain;
     if(u.uSunMap.value===m.target.depthTexture)return;
     u.uShadowStep.value.copy(m.step);u.uSunProject.value.copy(m.project);
     u.uSunMap.value=m.target.depthTexture;u.uCoast.value=Number(coast);

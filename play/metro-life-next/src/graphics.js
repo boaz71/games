@@ -6,7 +6,7 @@ import { airSigns } from './departures.js';
 import { mat } from './materials.js';
 import { heritagePrints } from './heritage.js';
 import { editions } from './prints.js';
-import { STOPS, clockAt, boardAt } from './timetable.js';
+import { STOPS, clockAt, boardAt, lineOf } from './timetable.js';
 import { random, TAU, range } from './math.js';
 
 const blue='#10346b',navy='#102645',cream='#fff9ee',cobalt='#1558ab',gold='#ffc14a',coal='#07131e';
@@ -41,13 +41,13 @@ function path(c,pts,col) {
   c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=col;c.fill();
 }
 class Atlas{
-  constructor(size,layer) {
-    this.size=size;this.layer=layer;
-    this.canvas=Object.assign(document.createElement('canvas'),{width:size,height:size});
+  constructor(size,layer,tall=size) {
+    this.size=size;this.tall=tall;this.layer=layer;
+    this.canvas=Object.assign(document.createElement('canvas'),{width:size,height:tall});
     this.ctx=this.canvas.getContext('2d',{alpha:false});
     this.texture=new T.CanvasTexture(this.canvas);
     this.texture.flipY=false;this.texture.anisotropy=4;
-    this.free=[{x:0,y:0,w:size,h:size}];this.items={};
+    this.free=[{x:0,y:0,w:size,h:tall}];this.items={};
   }
   add(key,w,h,draw,glow=.21,rough=.38,metal=.05){
     const S=this.size;
@@ -69,7 +69,7 @@ class Atlas{
     }
     this.free=next.filter((r,i)=>r.w>32&&r.h>32&&!next.some((s,j)=>i!==j&&
       s.x<=r.x&&s.y<=r.y&&s.x+s.w>=r.x+r.w&&s.y+s.h>=r.y+r.h&&(s.h*s.w>r.w*r.h||i>j)));
-    const material={...mat(0xffffff,this.layer,1,rough,metal,glow),rect:[(x+.5)/S,(y+.5)/S,(w-1)/S,(h-1)/S]};
+    const material={...mat(0xffffff,this.layer,1,rough,metal,glow),rect:[(x+.5)/S,(y+.5)/this.tall,(w-1)/S,(h-1)/this.tall]};
     this.items[key]={x,y,w,h,draw,material};
     this.paint(key);
   }
@@ -88,7 +88,7 @@ class Atlas{
 function station(c,w,h,s) {
   const old=s.id===1,terminal=s.id===2;
   const ink=old?'#ffde9d':cream;
-  rect(c,0,0,w,h,old?'#153e38':terminal?'#122434':'#102f5e');
+  rect(c,0,0,w,h,old?'#153e38':terminal?'#122434':{3:'#5a2a18',4:'#1e4326',5:'#0c4a52',6:'#0c4a52',7:'#0c4a52'}[s.id]||'#102f5e');
   if(old){
     c.strokeStyle='#d3ac6e';c.lineWidth=3;c.strokeRect(8,8,w-16,h-16);
     c.strokeRect(15,15,w-30,h-30);
@@ -96,8 +96,8 @@ function station(c,w,h,s) {
   const r=h*.55;
   if(terminal)badge(c,42,(h-r)/2,r,gold,navy);
   else{
-    c.strokeStyle=ink;c.lineWidth=3;c.strokeRect(43,h*.208,h*.8,h*.59);
-    label(c,'M1',43+h*.4,h*.48,h*.392,ink,600,'center');
+    c.strokeStyle=ink;c.lineWidth=h*.0126;c.strokeRect(h*.18,h*.208,h*.8,h*.59);
+    label(c,s.line||'M1',h*.58,h*.48,h*.392,ink,600,'center');
   }
   line(c,[[h*1.25,h*.16],[h*1.25,h*.84]],ink,2);
   label(c,s.name,h*1.46,h*.48,h*.435,ink,old?400:550,'left',w-h*1.7,old?serif:font);
@@ -124,13 +124,22 @@ function network(c,w,h){
     line(c,road,['#a27b57','#779193','#bd907f','#769469'][i],6);
     for(const [x,y] of road)circle(c,x,y,6,cream);
   }
-  const points=[[96,700],[254,542],[254,404],[411,247],[535,247]];
+  // The western extension runs down to Kiln Hill from Central Plaza.
+  const points=[[70,762],[70,690],[150,610],[254,506],[254,404],[411,247],[535,247]];
   line(c,points,cream,33);line(c,points,cobalt,21);
-  for(const [i,[x,y]] of [[0,points[0]],[1,points[2]],[2,points[4]]]){
+  for(const [i,[x,y]] of [[4,points[0]],[3,points[2]],[0,points[3]],[1,points[4]],[2,points[6]]]){
     circle(c,x,y,21,navy);circle(c,x,y,14,cream);
     label(c,STOPS[i].name,x+(i===2?21:34),y+(i===2?46:1),27,navy,700,i===2?'right':'left');
   }
-  circle(c,96,700,9,'#d24b37');
+  circle(c,254,506,9,'#d24b37');
+  // M2, the Harbour Line, from the Central Plaza interchange to the coast.
+  const harbour=[[254,506],[360,560],[470,600],[590,640]];
+  line(c,harbour,cream,29);line(c,harbour,'#0f6f7a',17);
+  for(const [i,[x,y]] of [[6,harbour[2]],[7,harbour[3]]]){
+    circle(c,x,y,18,'#0b3f46');circle(c,x,y,11,cream);
+    label(c,STOPS[i].name,x+(i===7?-8:0),y+40,23,'#0b3f46',700,i===7?'right':'center');
+  }
+  circle(c,254,506,27,'#0b3f46');circle(c,254,506,19,cream);circle(c,254,506,9,'#d24b37');
   for(const [name,x,y] of [['GARDENS',105,447],['PORTO',490,741],['ISOLA',311,684],['RIVER LUME',484,551],['QUAY',88,296],['PARK',452,343]])label(c,name,x,y,14,'#71746f',600,'center');
   rect(c,0,0,w,119,navy);badge(c,24,29,60);label(c,'Airport Line',134,54,42,cream,600);
   label(c,'AURELIA   /   RAIL & CITY',137,92,14,'#accfe1',600);
@@ -209,15 +218,18 @@ function dial(c,w,h,old) {
 }
 
 import {gardensArt} from './garden-art.js';
+import {neighbourhoodArt,changeArt} from './neighbourhood-art.js';
 import {traders} from './trade-signs.js';
 
 export class Art {
   constructor(){
     const main=this.main=new Atlas(4096,20);
-    const live=this.live=new Atlas(2048,21);
+    // Taller than wide since the western extension's signs joined it.
+    const live=this.live=new Atlas(2048,21,2816);
     this.texture=main.texture;this.info=live.texture;
     const add=main.add.bind(main);
-    for(const s of STOPS)add('station'+s.id,1152,238,(c,w,h)=>station(c,w,h,s),.47,.57,0);
+    // The western stops' name panels at half resolution: the main atlas is full.
+    for(const s of STOPS.filter(q=>q.id<5))add('station'+s.id,s.id>=3?576:1152,s.id>=3?119:238,(c,w,h)=>station(c,w,h,s),.47,.57,0);
     for(let i=0;i<4;i++)add('poster'+i,512,806,(c,w,h)=>poster(c,w,h,i),.74);
     heritagePrints(add,{rect,line,label,circle,path,gradient,serif});
     editions(add,{rect,line,label,circle,gradient,path,roundel,serif});
@@ -239,11 +251,12 @@ export class Art {
       rect(c,0,0,w,h,'#f5f3e9');badge(c,30,30,80,cobalt,cream);
       label(c,'AIRPORT LINE',29,165,23,blue,700);
       line(c,[[329,122],[1293,122]],cobalt,18);
-      for(const [i,s] of STOPS.entries()){
-        const x=329+i*482;
+      const order=STOPS.filter(q=>q.line==='M1').sort((a,b)=>a.z-b.z);
+      for(const [i,s] of order.entries()){
+        const x=329+i*964/(order.length-1);
         circle(c,x,122,27,blue);circle(c,x,122,16,cream);
-        label(c,s.name,x,50,38,navy,650,'center');
-        label(c,['01   •   Plaza','02   •   Historic district','03   •   Gate A1'][i],x,178,21,navy,500,'center');
+        label(c,s.name,x,50,30,navy,650,'center',230);
+        label(c,(String(i+1).padStart(2,'0'))+'   •   '+['Plaza','Historic district','Gate A1','Homes & bakery','Park & kilns'][s.id],x,178,19,navy,500,'center',230);
       }
     },.33);
     add('fleet',640,127,(c,w,h)=>{
@@ -312,14 +325,17 @@ export class Art {
       label(c,'ALL ZONES    •    M1    /    001983',33,249,19,cream,500);
     },.12);
     this.sim=null;this.lastUpdate='';
-    for(const s of STOPS)live.add('board'+s.id,1024-32,252,(c,w,h)=>{
+    // One live board slot serves the whole western extension: it is painted
+    // for whichever of those stations is nearest the eye (this.west).
+    for(const stop of STOPS.filter(q=>q.id<3).concat([{id:'W'}]))live.add('board'+stop.id,1024-32,252,(c,w,h)=>{
       const t=this.sim?.t??0;
-      const b=boardAt(s,t);
+      const s=stop.id==='W'?STOPS[this.west??3]:stop;
+      const b=lineOf(s).boardAt(s,t);
       rect(c,0,0,w,h,'#07121b');
       rect(c,0,0,w,65,'#122f50');label(c,'1',28,29,40,cream,700);
       label(c,s.name,92,30,35,cream,500);
       label(c,clockAt(t).join(':'),w-31,29,37,cream,600,'right');
-      badge(c,24,91,56,cobalt,cream);
+      badge(c,24,91,56,s.line==='M2'?'#0f6f7a':cobalt,cream);
       label(c,b.destination.name,132,117,53,'#ffbf5d',600);
       label(c,b.here?'Boarding':b.remaining<=15?'Arriving':Math.ceil(b.remaining/60)+' min',w-26,117,45,'#ffc469',600,'right');
       line(c,[[27,174],[w-27,174]],'#678393',2);
@@ -329,7 +345,7 @@ export class Art {
     live.add('dest',992,169,(c,w,h)=>{
       rect(c,0,0,w,h,'#070e13');
       const text=STOPS[this.sim?.routeEnd??2].name.toUpperCase();
-      label(c,'M1',29,80,109,'#ffb748',700);
+      label(c,this.sim?.line||'M1',29,80,109,'#ffb748',700);
       label(c,text,222,82,92,'#ffc163',650,'left',w-250);
       for(let i=1;i<w;i+=7)rect(c,i,0,1.4,h,'#100c0763');
       for(let i=1;i<h;i+=7)rect(c,0,i,w,1.4,'#100c0763');
@@ -340,6 +356,7 @@ export class Art {
       label(c,sim?.stopped?'NOW AT':'NEXT STATION',194,43,31,'#ffc462',700);
       label(c,(sim?.stopped?sim.stop:sim?.next??STOPS[0]).name,192,114,72,cream,550,'left',770);
     },1.12);
+    for(const s of STOPS)if(s.id>=3)live.items['board'+s.id]=live.items.boardW;
     airSigns(add,live,this,{rect,line,label,circle,path,gradient,serif});
     instrumentScreen(live,this,{rect,line,label,circle,path});
     add('leafMass',512,512,drawLeaves,0,.87);
@@ -351,13 +368,20 @@ export class Art {
     },.43,.31);
     terminalPrints(add,live,this,{rect,line,label,circle,path,serif});
     gardensArt(add,{label,rect,line,circle,badge,serif});
+    // The neighbourhood signs are painted at three quarters size to fit.
+    const small=(k=.72)=>(key,w,h,draw,...rest)=>live.add(key,Math.round(w*k),Math.round(h*k),(c,W,H)=>{c.scale(k,k);draw(c,W/k,H/k)},...rest);
+    neighbourhoodArt(small(),{label,rect,line,circle,serif});
+    changeArt(small(.8),{label,rect,circle});
+    // The M2's name panels live in the live atlas too (the main one is full).
+    for(const s of STOPS.filter(q=>q.id>=5))live.add('station'+s.id,576,119,(c,w,h)=>station(c,w,h,s),.47,.57,0);
     traders(add,live,{label,rect,line,circle,serif});
   }
   get(key){return (this.main.items[key]||this.live.items[key]).material}
-  update(sim){
-    const k=[Math.floor(sim.t),sim.visit,sim.stopped].join();
+  update(sim,eyeZ=0){
+    const west=STOPS.filter(q=>q.id>=3).reduce((a,q)=>Math.abs(q.z-eyeZ)<Math.abs(a.z-eyeZ)?q:a).id;
+    const k=[Math.floor(sim.t),sim.visit,sim.stopped,west].join();
     if(k===this.lastUpdate)return;
-    this.lastUpdate=k;this.sim=sim;
-    for(const id of ['board0','board1','board2','dest','inside','gate','flights','cab','desk0','desk1','desk2','arrivals2'])this.live.paint(id);
+    this.lastUpdate=k;this.sim=sim;this.west=west;
+    for(const id of ['board0','board1','board2','boardW','dest','inside','gate','flights','cab','desk0','desk1','desk2','arrivals2'])this.live.paint(id);
   }
 }

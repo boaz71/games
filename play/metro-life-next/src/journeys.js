@@ -121,7 +121,7 @@ export function pedestrian(world,lib,id,options,station,start,periodLength,route
     return {x:p.x,z:p.z+s.z};
   };
   a.tick=(sim,avoid)=>{
-    a.actor.visible=options.gardens||options.market?s.street.parent.visible:s.parent.visible;
+    a.actor.visible=options.gardens||options.market||options.street?s.street.parent.visible:s.parent.visible;
     if(a.actor.visible)onFoot(a,s,sim.t,plan(sim.t),avoid);
   };
   return a;

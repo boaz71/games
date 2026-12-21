@@ -238,12 +238,12 @@ export function steps(e,s,z,old=false) {
   k.build('Stairway · '+s.exit,s.parent);
   s.stairs.push({z,start,end:start+run+1.81,half:2.91,rise,tread,n});
 }
-export function platformFurniture(e,s){
+export function platformFurniture(e,s,stairs=true){
   for(const z of [-31,-7,7.56,26.5,34.9])bench(e,s,8.488,z,-HALF,5);
   for(const z of [-33.394,-5.05,5.72,24.54,32.81])bin(e,s,8.48,z);
   for(const z of [-25.35,-26.38,1.1,2.142,20.44])kiosk(e,s,8.934,z);
   for(const z of [-20.5,3.87,30.762])equipment(e,s,z);
-  for(const z of [-16,16])steps(e,s,z);
+  if(stairs)for(const z of [-16,16])steps(e,s,z);
   const k=e.kit();
   k.local(7.77,.008,25.48,.46,b=>b.floor(e.art.get('paper'),0,0,0,.308,.411));
   k.local(8.248,.008,-30.41,-.85,b=>b.floor(e.art.get('paper'),0,0,0,.34,.44));
