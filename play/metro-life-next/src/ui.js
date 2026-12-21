@@ -121,11 +121,11 @@ export class Interface{
     let title='',body='';
     if(key==='locations'){
       title='Choose starting point';
-      body='<div class="where">M1 &nbsp; / &nbsp; CENTRAL PLAZA</div>'+btn('start-central','Central Plaza platform')+btn('start-exit','Stairs to Civic Gardens')+btn('start-gardens','Civic Gardens')+
-        '<div class="where">M1 &nbsp; / &nbsp; OLD MARKET</div>'+btn('start-market','Old Market platform')+btn('start-market-exit','Stairs to Market Square')+btn('start-square','Market Square')+
-        '<div class="where">M1 &nbsp; / &nbsp; AIRPORT TERMINAL</div>'+btn('start-airport','Departures hall')+
-        '<div class="where">M1 &nbsp; / &nbsp; WESTERN EXTENSION</div>'+btn('start-lantern-row','Lantern Row platform')+btn('start-lanterns','Lantern Row square')+btn('start-kiln-hill','Kiln Hill platform')+btn('start-kiln','Kiln Hill Park')+
-        '<div class="where">M2 &nbsp; / &nbsp; HARBOUR LINE</div>'+btn('start-interchange','Central Plaza · M2 platform')+btn('start-harbour-gate','Harbour Gate platform')+btn('start-harbour','Harbour Gate quay')+btn('start-observatory-hill','Observatory platform')+btn('start-observatory','Observatory Hill');
+      // Compact, two to a row, so every station fits without scrolling.
+      const group=(title,items)=>'<div class="where">'+title+'</div><div class="places">'+items.map(([k,n])=>btn('start-'+k,n)).join('')+'</div>';
+      body=group('M1 &nbsp; / &nbsp; AIRPORT LINE',[['central','Central Plaza platform'],['gardens','Civic Gardens'],['market','Old Market platform'],['square','Market Square'],['airport','Airport departures'],['exit','Stairs to the gardens']])+
+        group('M1 &nbsp; / &nbsp; LANTERN ROW · KILN HILL',[['lantern-row','Lantern Row platform'],['lanterns','Lantern Row square'],['kiln-hill','Kiln Hill platform'],['kiln','Kiln Hill Park']])+
+        group('M2 &nbsp; / &nbsp; HARBOUR LINE',[['interchange','Central Plaza · M2'],['harbour-gate','Harbour platform'],['harbour','Harbour Gate quay'],['observatory-hill','Observatory platform'],['observatory','Observatory Hill']]);
     }else if(key==='settings'){
       title='Settings';
       body=`<label class="quality">Graphics quality<select data-setting="quality">${Object.keys(presets).map(p=>`<option ${s.quality===p?'selected':''}>${p}</option>`).join('')}</select></label>
