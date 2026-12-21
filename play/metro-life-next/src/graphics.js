@@ -253,7 +253,7 @@ export class Art {
       line(c,[[329,122],[1293,122]],cobalt,18);
       const order=STOPS.filter(q=>q.line==='M1').sort((a,b)=>a.z-b.z);
       for(const [i,s] of order.entries()){
-        const x=329+i*964/(order.length-1);
+        const x=390+i*960/(order.length-1);
         circle(c,x,122,27,blue);circle(c,x,122,16,cream);
         label(c,s.name,x,50,30,navy,650,'center',230);
         label(c,(String(i+1).padStart(2,'0'))+'   •   '+['Plaza','Historic district','Gate A1','Homes & bakery','Park & kilns'][s.id],x,178,19,navy,500,'center',230);
