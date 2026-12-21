@@ -11,7 +11,10 @@ import {bench} from './furniture.js';
 import {HOMES} from './homes.js';
 import {chair,parasol,bicycle} from './cafe.js';
 import {twinLanterns} from './street.js';
+import {block} from './facades.js';
 
+// each square its own paving: warm cobbles, harbour setts, gravel-stone, pale flags
+const cobbles=mat(0xcdb898,'stone',.95,.86,.03),setts=mat(0x8f8a82,'stone',1.05,.84,.04),kilnStone=mat(0xd3c6a8,'stone',1.15,.86,.03),flags=mat(0xe0d6c2,'stone',1.9,.74,.05);
 const paving=mat(0xc9b89c,'stone',2.4,.5,.1),kerb=mat(0x8d867c,'stone',1.4,.5,.12);
 const asphalt=mat(0x6c6a68,'cement',5,.74,.05),slate=mat(0x4b4f58,'slats',[1.4,.7],.55,.2);
 const terracotta=mat(0xa4573a,'slats',[1.2,.6],.6,.1),stone=mat(0xd8ccb6,'stone',1.6,.5,.08);
@@ -98,10 +101,10 @@ function lamp(k,x,z){
   k.box(lantern,x,4.05,z,.26,.42,.26);
   k.box(black,x,4.5,z,.2,.3,.2);
 }
-function frame(k){
+function frame(k,pave=paving){
   // Edges of the square: kerb, a road on the far side and the paving.
-  k.floor(paving,(TOP+46.235)/2,0,0,46.235-TOP,65);
-  for(const [a,b] of [[-32.5,-19],[-13,13],[19,32.5]])k.floor(paving,(17.89+TOP)/2,0,(a+b)/2,TOP-17.89,b-a);
+  k.floor(pave,(TOP+46.235)/2,0,0,46.235-TOP,65);
+  for(const [a,b] of [[-32.5,-19],[-13,13],[19,32.5]])k.floor(pave,(17.89+TOP)/2,0,(a+b)/2,TOP-17.89,b-a);
   k.box(kerb,46.33,-.06,0,.22,.24,65);
   k.floor(asphalt,51.3,-.14,0,9.8,90);
   k.floor(paving,57.6,0,0,3,90);
@@ -111,26 +114,56 @@ function frame(k){
 }
 function plantedTree(k,street,x,z,h,seed){
   k.local(x,0,z,0,b=>{
-    b.box(kerb,0,.22,0,1.5,.44,1.5);
+    b.box(kerb,0,.22,0,1.5,.44,1.5);b.shade(0,.01,0,2.3,2.3,.5);
     b.floor(gravel,0,.45,0,1.3,1.3);
     b.local(0,.44,0,seed,t=>tree(t,random(seed*97|0),h,false,true));
   });
   street.blocks.push({x,z,halfX:.8,halfZ:.8,low:true});
 }
 
+
+// The rows round a square, from the building families (facades.js). rows: [[x, z, yaw, start, houses]],
+// each house {w, ground, levels, sign, goods, awning, home, ...}; houses run along the row's local +x
+// from `start`. back: rows behind the first ones (taller, plainer) so roofs and upper floors of the
+// next streets show above. Records where each regular's door ended up (homes.js).
+function rowsOf(e,street,style,seed,rows,back=[]){
+  const b=block(e,street,style,seed);
+  for(const [ox,oz,yaw,start,houses] of rows){
+    let x=start;
+    for(const h of houses){
+      const c=x+h.w/2,X=ox+c*Math.cos(yaw),Z=oz-c*Math.sin(yaw);
+      const r=b.house(X,Z,yaw,h);
+      if(h.home){const H=HOMES[h.home];Object.assign(H,{door:r.door,front:[r.front[0],r.front[2]],width:r.width,yaw,gh:r.gh})}
+      x+=h.w;
+    }
+  }
+  // a third, distant ring: the skyline of the rest of the city (flat windows, no dormers)
+  const ring=[[10,72,Math.PI,-70,9],[10,-72,0,-70,9],[-22,0,HALF,-80,10],[104,0,-HALF,-80,10]].filter(r=>!(style==='harbour'&&r[0]>100));
+  for(const [ox,oz,yaw,start,n] of ring)back.push([ox,oz,yaw,start,Array.from({length:n},(_,i)=>15+((i*7+seed*3)%5)*1.6),{far:true,levels:5+((seed+ox)%3+3)%3,depth:14}]);
+  for(const [ox,oz,yaw,start,widths,extra] of back){
+    let x=start;
+    for(const w of widths){const c=x+w/2;b.house(ox+c*Math.cos(yaw),oz-c*Math.sin(yaw),yaw,{w,hero:false,ground:'plain',...extra});x+=w}
+  }
+  b.finish();
+  return b;
+}
+
 export function lanternRow(e,s){
   const street=createExits(e,s);
   for(const z of [-16,16])entrance(e,street,z);
   const k=e.kit();
-  frame(k);
+  frame(k,cobbles);
   // Terraces on three sides and across the road; the west row stands over the stair shafts.
-  k.local(17.6,0,0,HALF,b=>terrace(e,b,-40,0,[6.2,5.4,7,5.8,6.4,5.2,6.8,6.6,5.6,6.2,7.2,11.6],12.4,{offset:2}));
-  k.local(58.9,0,0,-HALF,b=>terrace(e,b,-45,0,[6,6.6,5.4,7.2,5.8,6.6,5,6.4,6.2,5.6,7,6.4,5.6,4.8,5.4],11.6,{offset:0,
-    each:i=>i===4?{shop:{sign:'libri',awning:mat(0x3a2d4f,'twill',1,.8)}}:i===7?{shop:{sign:'fiori',awning:mat(0x4e7a3a,'twill',1,.8)}}:{}}));
-  k.local(10,0,33,Math.PI,b=>terrace(e,b,-36.3,0,[7.4,6.2,9.6,6.8,10.3],12,{offset:4,
-    each:i=>i===2?{shop:{sign:'forno',awning:mat(0xa8452c,'twill',1,.8)}}:i===4?{h:13.6}:{}}));
-  k.local(10,0,-33,0,b=>terrace(e,b,-4,0,[6.6,7.2,9.2,6,11.3],12,{offset:5,
-    each:i=>i===2?{shop:{sign:'bolle',awning:mat(0x2b6f8a,'twill',1,.8)}}:i===0?{chimney:true}:{}}));
+  rowsOf(e,street,'lantern',3,[
+    [17.6,0,HALF,-40,[{w:7.2,ground:'door'},{w:6.4},{w:8,ground:'door',levels:3},{w:7,balcony:true},{w:6.6,ground:'door'},{w:7.8,levels:3},{w:7,ground:'door'},{w:6.8},{w:7.6,ground:'door',boxes:true},{w:8.6,levels:3},{w:7}]],
+    [58.9,0,-HALF,-45,[{w:7,ground:'door'},{w:6.6},{w:8,ground:'door',levels:3},{w:6.2},{w:8.4,ground:'shop',sign:'libri',goods:'books',awning:0x3a2d4f,room:0x6a4a3a},{w:6.8,ground:'door'},{w:7.4,levels:3},{w:8.6,ground:'shop',sign:'fiori',goods:'flowers',awning:0x4e7a3a,room:0x8a6a45},{w:6.6,ground:'door'},{w:7,balcony:true},{w:7.6,ground:'door'},{w:6.4},{w:7.4,ground:'door'}]],
+    [10,33,Math.PI,-36.3,[{w:7.4,ground:'door'},{w:6.2},{w:9.6,ground:'shop',sign:'forno',goods:'bread',awning:0xa8452c,room:0xa8743e,levels:3},{w:6.8,ground:'door',boxes:true},{w:10.3,levels:3}]],
+    [10,-33,0,-4,[{w:6.6},{w:7.2,ground:'door'},{w:9.2,ground:'shop',sign:'bolle',goods:'books',awning:0x2b6f8a,room:0x7a8a90},{w:6,ground:'door',home:'brakk',boxes:true,doorBay:1,color:0xd99a8a,levels:3},{w:11.3,ground:'door',levels:3}]]
+  ],[
+    [5,0,HALF,-48,[9,10,8.6,11,9.4,10,10.2,9.8,10],{levels:5,roof:'tile'}],
+    [10,46,Math.PI,-48,[10,9,11,9.6,10.4],{levels:4}],[10,-46,0,-6,[10.6,9,11,9.4,10],{levels:4}],
+    [72,0,-HALF,-50,[10,11,9.4,10.6,9,10,10.2,9.8,10],{levels:5}]
+  ]);
   // Strings of lanterns across the square, from the west row to the lamp posts.
   const glowKit=e.kit();
   for(const z of [-24,-8,8,24]){
@@ -159,7 +192,7 @@ export function lanternRow(e,s){
   for(const [x,z,h,seed] of [[33,-23,7.8,3],[33,23,8.4,5],[41,-12,6.9,7],[41,12,7.3,9],[30.5,0,8.8,11]])plantedTree(t,street,x,z,h,seed);
   t.build('Lantern Row · plane trees in planters',street.parent);
   for(const [x,z,yaw] of [[36.4,-23,0],[36.4,23,Math.PI],[44,-18,-HALF],[44,18,-HALF],[30.5,-3,HALF]])bench(e,street,x,z,yaw,4,'old');
-  liven(e,street,{lamps:[[44.6,-26],[44.6,-8],[44.6,8],[44.6,26],[21,27],[21,-27]],beds:[[36,14,3,1.4],[36,-14,3,1.4]],fountain:[37,0],cafe:[[24.5,28.5],[27.5,28.5],[30.5,28.5]],bikes:[24,-27,0],bins:[[27.4,-8],[45,0],[34,26]]});
+  liven(e,street,{lamps:[[44.6,-26],[44.6,-8],[44.6,8],[44.6,26],[21,27],[21,-27]],beds:[[36,14,3,1.4],[36,-14,3,1.4]],fountain:[37,0],motif:'rose',cafe:[[24.5,28.5],[27.5,28.5],[30.5,28.5]],bikes:[24,-27,0],bins:[[27.4,-8],[45,0],[34,26]]});
   homeFronts(e,street);
   return street;
 }
@@ -168,17 +201,29 @@ export function kilnHill(e,s){
   const street=createExits(e,s);
   for(const z of [-16,16])entrance(e,street,z);
   const k=e.kit();
-  frame(k);
+  frame(k,kilnStone);
   // The park: lawns either side of a gravel walk, and a round pond.
   for(const [z0,z1] of [[-31,-9],[9,31]]){
-    k.floor(grass,37.6,.02,(z0+z1)/2,15,z1-z0);
+    lawnPatch(k,37.6,(z0+z1)/2,15,z1-z0);
     k.box(kerb,37.6,.04,z0,15.2,.09,.12);k.box(kerb,37.6,.04,z1,15.2,.09,.12);
   }
   k.floor(gravel,37.6,.015,0,15.2,18);
+  // a winding gravel path across both lawns
+  for(const pts of [[[28,-30],[31.5,-22],[29.5,-15],[33,-9.5]],[[33,9.5],[30,16],[32.5,23],[29.5,30]],[[41.5,-30],[43.4,-21],[40.5,-13],[42,-9.4]]]){
+    const c=new CatmullRom(pts),N=24;
+    k.grid(gravel,1,N,(u,v)=>{const [x,z,dx,dz]=c.at(v),l=Math.hypot(dx,dz)||1;return {p:[x+(u-.5)*1.5*dz/l,.03,z-(u-.5)*1.5*dx/l],u:u*1.5,v:v*12}});
+  }
   const pond=[37.6,0];
-  k.lathe(stone,pond[0],0,pond[1],[[0,3.2],[.42,3.2],[.5,3.0],[.42,2.82],[.08,2.82]],40);
-  k.lathe(water,pond[0],0,pond[1],[[.3,2.86],[.31,0]],40);
-  k.lathe(stone,pond[0],0,pond[1],[[.3,.35],[1.2,.28],[1.3,.6],[1.36,.55]],16);
+  // a pond with natural banks: an irregular shore of stones, reeds and water lilies
+  const shore=a=>2.85+.2*Math.sin(3*a+.6)+.12*Math.cos(5*a);
+  k.grid(mat(0x6f6a4e,'ballast',1.2,.9,.02),48,1,(u,v)=>{const a=u*TAU,r=shore(a)+v*.35;return {p:[pond[0]+Math.cos(a)*r,.06-v*.05,pond[1]+Math.sin(a)*r],u:a*3,v:v}});
+  k.grid(water,48,1,(u,v)=>{const a=u*TAU,r=shore(a)*v;return {p:[pond[0]+Math.cos(a)*r,.07,pond[1]+Math.sin(a)*r],u:a,v:v}});
+  const prng=random(907),stoneTone=[0x9a9286,0x857d72,0xb0a796].map(c=>mat(c,'stone',.6,.8,.05));
+  for(let i=0;i<34;i++){const a=i/34*TAU+prng()*.1,r=shore(a)+.05;k.ellipsoid(stoneTone[i%3],pond[0]+Math.cos(a)*r,.08,pond[1]+Math.sin(a)*r,.2+prng()*.18,.1+prng()*.08,.16+prng()*.14,7)}
+  const reed=mat(0x6a7f3a,'',1,.8,0),cattail=mat(0x5a3a22,'',1,.8,0),pad=mat(0x3f6b2e,'',1,.6,.02),lily=mat(0xf2c6d6,'',1,.6,0,.1);
+  for(const a0 of [.4,2.1,3.9,5.2])for(let j=0;j<9;j++){const a=a0+(prng()-.5)*.5,r=shore(a)-.25-prng()*.3,x=pond[0]+Math.cos(a)*r,z=pond[1]+Math.sin(a)*r,h=.8+prng()*.6;
+    k.rod(reed,[x,.07,z],[x+(prng()-.5)*.2,.07+h,z+(prng()-.5)*.2],.012,4);if(j%3===0)k.ellipsoid(cattail,x,.07+h*.85,z,.03,.09,.03,5)}
+  for(let i=0;i<14;i++){const a=prng()*TAU,r=.8+prng()*1.6,x=pond[0]+Math.cos(a)*r,z=pond[1]+Math.sin(a)*r;k.ellipsoid(pad,x,.085,z,.24,.012,.22,9);if(i%4===0)k.ellipsoid(lily,x+.05,.12,z,.07,.04,.07,6)}
   street.blocks.push({x:pond[0],z:pond[1],r:3.25,low:true});
   // The pottery across the road: a brick workshop and its bottle kiln.
   k.local(58.9,0,-8,-HALF,b=>{
@@ -192,14 +237,32 @@ export function kilnHill(e,s){
     b.box(black,0,4.6,.1,6.2,.8,.06);b.face(e.art.get('kiln'),0,4.6,.14,5.8,.72);
     b.lathe(brick,10.6,0,-4,[[0,4.2],[2.5,4.4],[6,3.6],[9,2.1],[11.6,1.15],[12.4,1.22],[12.6,1.1]],28);
     b.lathe(black,10.6,0,-4,[[12.6,1.1],[12.62,0]],28);
+    // the kiln's iron hoops, the workshop chimney, wide timber doors
+    for(const [y,r] of [[1.5,4.37],[3.4,4.12],[5.4,3.6],[7.3,2.85]])b.lathe(iron,10.6,y,-4,[[0,r+.04],[.12,r+.04]],28);
+    b.box(brick,-5.5,9.3,-8.5,1.1,4,1.1);b.box(limestone2,-5.5,11.35,-8.5,1.3,.15,1.3);
+    for(const f of sides)b.box(oak,f*.62,1.5,.12,1.2,3,.08);b.box(iron,0,3.05,.14,2.6,.1,.1);
+    // pots on shelves and stacked by the door, a cart of clay
+    const glazes=[0xb4643f,0x3f6d8a,0xe3d6bd,0x5f8a6a,0xa63c2e,0xd9b46a].map(c=>mat(c,'',1,.45,.05,.05));
+    for(const x of [-4.2,4.2]){
+      for(const y of [.5,1.1,1.7])b.box(oak,x,y,.55,2.6,.06,.5);
+      for(const f of sides)b.rod(oak,[x+f*1.25,0,.55],[x+f*1.25,1.9,.55],.035,5);
+      for(const [j,y] of [.53,1.13,1.73].entries())for(let i=0;i<6;i++){const h=.2+((i*3+j)%4)*.06;b.lathe(glazes[(i+j*2)%6],x-1.05+i*.42,y,.55,[[0,.06],[h*.35,.11],[h*.8,.08],[h,.06],[h+.01,0]],10)}
+    }
+    for(let i=0;i<5;i++)b.lathe(glazes[i%6],2.2+(i%3)*.5,0,1.25+Math.floor(i/3)*.55,[[0,.16],[.25,.26],[.55,.2],[.62,.17],[.63,0]],12);
+    b.local(-2.6,0,1.6,.3,q=>{q.box(oak,0,.65,0,1.2,.45,.8);for(const f of sides)q.lathe(oak,f*.66,.4,0,[[0,.4],[.06,.4],[.08,0]],12);q.ellipsoid(mat(0x9a6a4a,'',1,.9,0),0,.92,0,.5,.18,.32,8);q.rod(oak,[0,.6,-.4],[0,.5,-1.5],.03,5)});
   });
   // Cottages on the hill to north and south, and a tea room facing the park.
-  k.local(10,0,33,Math.PI,b=>terrace(e,b,-36.3,0,[8,7.2,9.4,7.6,8.1],9.2,{offset:1,
-    each:i=>({floors:2,roof:slate,chimney:i%2===0,...(i===2?{shop:{sign:'tea',awning:mat(0x2f4a40,'twill',1,.8)}}:{})})}));
-  k.local(10,0,-33,0,b=>terrace(e,b,-4,0,[8.4,7,9,7.6,8.3],9.2,{offset:3,each:i=>({floors:2,roof:slate,chimney:i%2===1})}));
-  k.local(17.6,0,0,HALF,b=>terrace(e,b,-40,0,[9.4,8.6,10,9,9.8,8.4,9.2,7.6,8],9.6,{offset:6,each:()=>({floors:2,roof:slate})}));
-  k.local(58.9,0,22,-HALF,b=>terrace(e,b,-10,0,[7.6,8,7.4],9.2,{offset:2,each:()=>({floors:2,roof:slate,chimney:true})}));
-  k.local(58.9,0,-34,-HALF,b=>terrace(e,b,-11,0,[7,8,7],9.2,{offset:4,each:()=>({floors:2,roof:slate})}));
+  rowsOf(e,street,'kiln',4,[
+    [10,33,Math.PI,-36.3,[{w:8,ground:'door'},{w:7.2,ground:'door',home:'nyx',levels:2,color:0xe6e0d2},{w:9.4,ground:'shop',sign:'tea',goods:'tea',awning:0x2f4a40,room:0x7a5a3a},{w:7.6,ground:'door'},{w:8.1}]],
+    [10,-33,0,-4,[{w:8.4,ground:'door'},{w:7},{w:9,ground:'door',levels:2},{w:7.6,ground:'door'},{w:8.3}]],
+    [17.6,0,HALF,-40,[{w:9.4,ground:'door'},{w:8.6},{w:10,ground:'door',levels:2},{w:9},{w:9.8,ground:'door'},{w:8.4},{w:9.2,ground:'door'},{w:7.6},{w:8,ground:'door'}]],
+    [58.9,22,-HALF,-10,[{w:7.6,ground:'door'},{w:8,ground:'door'},{w:7.4}]],
+    [58.9,-34,-HALF,-11,[{w:7,ground:'door'},{w:8},{w:7,ground:'door'}]]
+  ],[
+    [5,0,HALF,-48,[10,9.4,11,9,10.6,9.6,10,10.4,9.8],{levels:3}],
+    [10,46,Math.PI,-48,[10,9,11,9.6,10.4],{levels:3}],[10,-46,0,-6,[10.6,9,11,9.4,10],{levels:3}],
+    [72,0,-HALF,-50,[10,11,9.4,10.6,9,10,10.2,9.8,10],{levels:4}]
+  ]);
   // Park gates and a sign.
   k.local(45.6,0,0,-HALF,b=>{
     for(const s of sides){b.box(stone,s*9.2,1.2,0,.7,2.4,.7);b.box(stone,s*9.2,2.48,0,.86,.16,.86)}
@@ -212,6 +275,7 @@ export function kilnHill(e,s){
     t.local(x,0,z,seed,b=>tree(b,random(seed*131|0),h,false,true));
     street.blocks.push({x,z,r:.45});
   }
+  for(const z of [-10.6,10.6]){t.local(44.1,0,z,z,b=>tree(b,random((z+40)*53|0),9.5,true,true));street.blocks.push({x:44.1,z,r:.35})}
   t.build('Kiln Hill Park · oaks and limes',street.parent);
   for(const [x,z,yaw] of [[37.6,-6.4,0],[37.6,6.4,Math.PI],[32,0,HALF],[43.2,0,-HALF]])bench(e,street,x,z,yaw,4,'old');
   liven(e,street,{lamps:[[44.6,-26],[44.6,-7],[44.6,7],[44.6,26],[22,-27],[22,27]],beds:[[24.5,-3.5,1.4,2.6],[24.5,3.5,1.4,2.6]],cafe:[[23,28.5],[26,28.5],[29,28.5]],bikes:[21,-28,0],bins:[[33,-9],[33,9],[44.5,-18]]});
@@ -226,7 +290,7 @@ const hullDark=mat(0x24435c,'enamel',1,.3,.15),deck=mat(0x8a6a48,'oak',1,.6,.02)
 const sea=mat(0x2b5866,0,1,.05,.55,0,'glass'),quayStone=mat(0xa79c8a,'stone',1.8,.6,.08);
 // A small fishing boat floating at the quay: hull, bow, wheelhouse and mast.
 function boat(k,x,z,len,yaw,paint){
-  k.local(x,-1.35,z,yaw,b=>{
+  k.local(x,-1.0,z,yaw,b=>{
     const w=2.4,h=1.5,body=len*.78;
     b.box(paint,0,h/2,-len*.1,w,h,body);
     b.box(mat(0x8f2f24,'enamel',1,.4,.1),0,.18,-len*.1,w+.02,.36,body+.02);
@@ -246,8 +310,8 @@ export function harbourGate(e,s){
   const street=createExits(e,s);
   for(const z of [-16,16])entrance(e,street,z);
   const k=e.kit();
-  k.floor(paving,(TOP+46.235)/2,0,0,46.235-TOP,65);
-  for(const [a,b] of [[-32.5,-19],[-13,13],[19,32.5]])k.floor(paving,(17.89+TOP)/2,0,(a+b)/2,TOP-17.89,b-a);
+  k.floor(setts,(TOP+46.235)/2,0,0,46.235-TOP,65);
+  for(const [a,b] of [[-32.5,-19],[-13,13],[19,32.5]])k.floor(setts,(17.89+TOP)/2,0,(a+b)/2,TOP-17.89,b-a);
   // The quay: a stone edge at x=46.3, bollards, the water a metre down.
   k.floor(quayStone,49,0,0,5.4,90);
   k.box(quayStone,51.8,-.6,0,.4,1.2,90);
@@ -255,20 +319,23 @@ export function harbourGate(e,s){
   k.floor(sea,120,-1.05,0,136,400);
   boat(k,54.6,-20,9,.04,hull);boat(k,55,-4,7.5,-.03,hullDark);boat(k,54.8,14,10,.02,hull);boat(k,55.2,30,8,0,hullDark);
   // Warehouses turned homes on the west row, and terraces facing the square.
-  k.local(17.6,0,0,HALF,b=>terrace(e,b,-40,0,[11,9.6,12,10.4,11.2,12.4,13.4],13.2,{offset:3,
-    each:i=>({floors:3,roof:slate,shutter:blueDoor,doorPaint:blueDoor,balcony:i%3===0})}));
-  k.local(10,0,33,Math.PI,b=>terrace(e,b,-36.3,0,[7.6,6.4,12,7,7.3],11.4,{offset:6,
-    each:i=>i===2?{shop:{sign:'pesce',awning:mat(0x2a5d7a,'twill',1,.8)},shutter:blueDoor}:{shutter:blueDoor,roof:slate}}));
-  k.local(10,0,-33,0,b=>terrace(e,b,-4,0,[7.2,8,9.6,7,8.5],11.4,{offset:1,
-    each:i=>i===2?{shop:{sign:'porto',awning:mat(0xb0472c,'twill',1,.8)}}:{shutter:blueDoor,roof:slate}}));
+  rowsOf(e,street,'harbour',6,[
+    [17.6,0,HALF,-40,[{w:11,ground:'arches',brick:true,levels:4},{w:9.6,ground:'door'},{w:12,ground:'arches',brick:true,levels:4},{w:10.4,ground:'door',balcony:true},{w:11.2,ground:'arches',brick:true,levels:4},{w:12.4,ground:'door'},{w:13.4,ground:'arches',brick:true,levels:4}]],
+    [10,33,Math.PI,-36.3,[{w:7.6,ground:'door'},{w:6.4,ground:'door',home:'teo',levels:3,color:0xe8dcc6},{w:12,ground:'shop',sign:'pesce',goods:'fish',awning:0x2a5d7a,room:0x8a9aa0},{w:7,ground:'door'},{w:7.3}]],
+    [10,-33,0,-4,[{w:7.2,ground:'door'},{w:8},{w:9.6,ground:'shop',sign:'porto',goods:'coffee',awning:0xb0472c,room:0x9a6b45},{w:7,ground:'door'},{w:8.5,ground:'door'}]]
+  ],[
+    [5,0,HALF,-48,[11,10,12,10.6,11.4,12,11],{levels:5,brick:true}],
+    [10,46,Math.PI,-48,[10,9,11,9.6,10.4],{levels:5}],[10,-46,0,-6,[10.6,9,11,9.4,10],{levels:5}]
+  ]);
   // Rope and a mast lamp along the quay.
   k.build('Harbour Gate · quay, warehouses and fish market',street.parent);
-  for(const [x,z,yaw] of [[44.6,-12,-HALF],[44.6,12,-HALF],[36,-22,0],[36,22,Math.PI]])bench(e,street,x,z,yaw,4,'old');
+  for(const [x,z,yaw] of [[44.6,-12,-HALF],[44.6,12,-HALF],[36,-22,0]])bench(e,street,x,z,yaw,4,'old');
+  harbourDetail(e,street);
   const t=e.kit();
   for(const [x,z,h,seed] of [[33,-14,7.4,41],[33,14,7.8,43],[40,0,8.2,45]])plantedTree(t,street,x,z,h,seed);
   t.build('Harbour Gate · trees in planters',street.parent);
   street.blocks.push({x:47.6,z:0,halfX:.2,halfZ:45,low:true});
-  liven(e,street,{lamps:[[44.2,-28],[44.2,-8],[44.2,8],[44.2,28]],beds:[[24,-4,1.4,3],[24,6,1.4,3]],cafe:[[23,-28.5],[26,-28.5],[29,-28.5]],bikes:[40,27,HALF],bins:[[30,-9],[42,20]],far:[1.1,5.2],noAvenue:true});
+  liven(e,street,{lamps:[[44.2,-28],[44.2,-8],[44.2,8],[44.2,28]],beds:[[24,-4,1.4,3],[24,6,1.4,3]],cafe:[[23,-28.5],[26,-28.5],[29,-28.5]],bikes:[40,27,HALF],bins:[[30,-9],[42,20]],far:[1.1,5.2],noAvenue:true,motif:'rails'});
   homeFronts(e,street);
   return street;
 }
@@ -280,38 +347,20 @@ export function observatoryHill(e,s){
   const street=createExits(e,s);
   for(const z of [-16,16])entrance(e,street,z);
   const k=e.kit();
-  frame(k);
-  k.floor(grass,37.6,.02,-22,15,16);k.floor(grass,37.6,.02,22,15,16);
-  // The library: a long stone front with columns, over the stair shafts.
-  k.local(17.6,0,0,HALF,b=>{
-    b.box(marble,0,7,-6,64,14,12);
-    b.box(marble,0,14.4,.2,65,.8,.8);
-    b.box(marble,0,1,1.6,40,2,3.2);
-    for(let i=0;i<12;i++){
-      const x=-18.15+i*3.3;
-      b.lathe(marble,x,2,2.6,[[0,.55],[.4,.48],[9.4,.42],[9.8,.6],[10.2,.62]],16);
-    }
-    b.box(marble,0,12.6,2.6,40.6,.8,1.4);
-    b.quad(marble,[-20.3,13,3.3],[20.3,13,3.3],[0,16.6,3.3],[0,16.6,3.3]);
-    for(const x of seq(-15,15,6)){b.box(windowGlass,x,6.5,.05,2.2,4.2,.02);b.box(warm,x,6.5,.04,2,4,.02)}
-    b.box(oak,0,4.4,.06,3,4.6,.06);
-    b.box(black,0,11.6,2.62+.75,9,1,.06);b.face(e.art.get('library'),0,11.6,3.42,8.6,.94);
-  });
-  // The observatory across the road, with its dome and slit.
-  k.local(62,0,0,-HALF,b=>{
-    b.box(marble,0,5,-8,22,10,16);
-    b.box(marble,0,10.2,.15,22.4,.4,.5);
-    for(const x of [-7,-3.5,3.5,7]){b.box(windowGlass,x,4,.05,1.6,3.2,.02);b.box(warm,x,4,.04,1.4,3,.02)}
-    b.box(oak,0,1.6,.06,2.4,3.2,.06);
-    b.box(black,0,8.2,.1,10,1,.06);b.face(e.art.get('observatory'),0,8.2,.14,9.6,.94);
-    b.lathe(marble,0,10,-8,[[0,6.2],[1.6,6.2],[1.6,5.8]],32);
-    b.lathe(dome,0,11.6,-8,[[0,5.8],[1.6,5.5],[3.1,4.6],[4.3,3.1],[5.1,1.6],[5.4,.2],[5.42,0]],32);
-    b.box(black,0,14.4,-8+3.6,1.1,5.4,.3);
-  });
-  k.local(10,0,33,Math.PI,b=>terrace(e,b,-36.3,0,[8,8.4,7.6,8.8,7.5],11,{offset:2,each:i=>({roof:slate,chimney:i%2===0,...(i===1?{shop:{sign:'libri2',awning:mat(0x5a3a2a,'twill',1,.8)}}:{})})}));
-  k.local(10,0,-33,0,b=>terrace(e,b,-4,0,[7.8,8.6,8,7.6,8.3],11,{offset:5,each:i=>({roof:slate,chimney:i%2===1})}));
-  k.local(58.9,0,-45,-HALF,b=>terrace(e,b,0,0,[7.4,8,7.6],10,{offset:3,each:()=>({roof:slate,floors:2})}));
-  k.local(58.9,0,22,-HALF,b=>terrace(e,b,-10,0,[7.6,8,7.4],10,{offset:7,each:()=>({roof:slate,floors:2})}));
+  frame(k,flags);
+  lawnPatch(k,37.6,-22,15,16);lawnPatch(k,37.6,22,15,16);
+  civicLibrary2(e,street,k);
+  observatory(e,street,k);
+  parterres(e,street,k);
+  rowsOf(e,street,'observatory',7,[
+    [10,33,Math.PI,-36.3,[{w:8,ground:'door'},{w:8.4,ground:'shop',sign:'libri2',goods:'charts',awning:0x5a3a2a,room:0x6a4a3a},{w:7.6,ground:'door'},{w:8.8,ground:'door'},{w:7.5}]],
+    [10,-33,0,-4,[{w:7.8,ground:'door'},{w:8.6},{w:8,ground:'door',home:'vesper',balcony:true,levels:3},{w:7.6,ground:'door'},{w:8.3}]],
+    [58.9,-45,-HALF,0,[{w:7.4,ground:'door'},{w:8},{w:7.6,ground:'door'}]],
+    [58.9,22,-HALF,-10,[{w:7.6,ground:'door'},{w:8},{w:7.4,ground:'door'}]]
+  ],[
+    [10,46,Math.PI,-48,[10,9,11,9.6,10.4],{levels:5}],[10,-46,0,-6,[10.6,9,11,9.4,10],{levels:5}],
+    [76,0,-HALF,-50,[10,11,9.4,10.6,9,10,10.2,9.8,10],{levels:5}],[2,0,HALF,-48,[11,10,12,10.6,11.4,12,11],{levels:6}]
+  ]);
   // A sundial in the middle of the square.
   k.lathe(marble,36,0,0,[[0,1.2],[.25,1.1],[.3,.5],[1.05,.42],[1.12,.6],[1.18,0]],20);
   k.local(36,1.18,0,0,b=>b.quad(iron,[0,0,-.5],[0,0,.5],[0,.55,-.5],[0,.55,-.5]));
@@ -323,7 +372,7 @@ export function observatoryHill(e,s){
   }
   t.build('Observatory Hill · lindens',street.parent);
   for(const [x,z,yaw] of [[36,-4.2,0],[36,4.2,Math.PI],[44,-12,-HALF],[44,12,-HALF]])bench(e,street,x,z,yaw,4,'old');
-  liven(e,street,{lamps:[[44.6,-26],[44.6,-8],[44.6,8],[44.6,26],[22,-27],[22,27]],beds:[[30,-10,3,1.4],[30,10,3,1.4]],cafe:[[32,28.5],[35,28.5]],bikes:[24,27,0],bins:[[40,-6],[28,6]]});
+  liven(e,street,{lamps:[[44.6,-26],[44.6,-8],[44.6,8],[44.6,26],[22,-27],[22,27]],beds:[[30,-10,3,1.4],[30,10,3,1.4]],cafe:[[32,28.5],[35,28.5]],bikes:[24,27,0],bins:[[40,-6],[28,6]],motif:'meridian',centre:[36,0]});
   homeFronts(e,street);
   return street;
 }
@@ -345,17 +394,10 @@ export function homeFronts(e,street){
     // a doormat
     k.local(dx,0,dz+out*.3,h.yaw,b=>b.floor(mat(0x6b4a2a,'twill',1,.9),0,.006,0,1.1,.6));
     if(h.feature==='flowers'){
-      for(const y of [5.55,9.35])k.local(h.front[0],0,fz+out*.28,h.yaw,b=>{
-        b.box(mat(0x7a4a2a,'oak',1,.6),0,y,0,h.width-.6,.28,.32);
-        for(let i=0;i<Math.round((h.width-.8)/.16);i++){
-          const x=-(h.width-.8)/2+i*.16;
-          b.ellipsoid(leaf,x,y+.2,.02,.1,.08,.1,6);
-          b.ellipsoid(petals[(i*7+(y>6?3:0))%petals.length],x+.03,y+.27,.05,.055,.045,.055,6);
-        }
-      });
+      // (the window boxes come with the house: facades.js)
     }else if(h.feature==='telescope'){
-      k.local(h.front[0],0,fz+out*.9,h.yaw,b=>{
-        const y=4.95;
+      k.local(h.front[0],0,fz+out*.62,h.yaw,b=>{
+        const y=(h.gh??3.9)+1.55;
         for(const a of [0,2.1,4.2])b.rod(black,[0,y,0],[Math.sin(a)*.35,y-1.0,Math.cos(a)*.35-.2],.015,5);
         b.rod(brass,[0,y,0],[0,y+.55,.75],.07,12);b.rod(black,[0,y+.55,.75],[0,y+.6,.82],.08,12);
       });
@@ -378,12 +420,12 @@ export function homeFronts(e,street){
 // What makes the original squares feel lived in, for the new ones: banded
 // paving, twin lanterns, a café terrace you can sit at, raised flower beds,
 // bicycles, bins, a fountain, and the rest of the city rising behind the rows.
-const band=mat(0x8f8576,'stone',1.6,.52,.1),brass2=mat(0xd9b06a,'satin',1,.3,.8);
+const band=mat(0x9a8e7e,'stone',1.6,.7,.06),brass2=mat(0xd9b06a,'satin',1,.3,.8);
 const cafeGreen=mat(0x1e514a,'enamel',.94,.331,.27),ceramic=mat(0xf1ecd8,'stone',1.48,.355,.137);
 const shrubGreens=[0x3d662b,0x60773b,0x439155,0x405f37,0x7d9347].map(c=>mat(c,'twill',1.2,.8,0));
 const blooms=[0xffce64,0xf6ebd9,0xd65759,0xc19cde,0xff8959,0xe2557a].map(c=>mat(c,'',1,.7,.03,.1));
 const farWall=[0xcdb79a,0xb9a389,0xd9c9ad,0xa8988a,0xc7a58a].map(c=>mat(c,'',1,.9,0));
-const farGlass=light(0xffd9a0,.9),farDark=mat(0x39424c,'',1,.4,.2);
+const farGlass=light(0xffd9a0,.9),farDark=mat(0x5a5550,'',1,.5,.1);
 export function liven(e,street,spec){
   const k=e.kit(),rng=random(street.id*977+13);
   // a row of street trees on the far pavement across the road
@@ -392,15 +434,30 @@ export function liven(e,street,spec){
     for(const z of seq(-40,40,10))t.local(57.6,0,z+2,z,b=>tree(b,random((z+77)*31|0),8.5+((z*7)%3),false,true));
     t.build(street.name+' · avenue trees',street.parent);
   }
-  // banded paving: two long bands and cross strips, like Civic Gardens
-  for(const x of [29.6,40.2])k.floor(band,x,.003,0,.16,64);
-  for(const z of [-30,-20,-12,12,20,30])k.floor(band,37.2,.002,z,17.8,.12);
+  // banded paving, like Civic Gardens: granite strips every few metres make panels
+  for(const x of [28.6,35.8,43,45.9])k.floor(band,x,.003,0,.16,64);
+  for(let z=-28;z<=28;z+=8)k.floor(band,37.2,.002,z,17.8,.12);
+  const motif=spec.motif;
+  if(motif==='rose'&&spec.fountain){
+    // a compass rose of light and dark stone round the fountain
+    const [fx,fz]=spec.fountain,lightStone=mat(0xe6dcc6,'stone',1,.8,.04),darkStone=mat(0x6f665d,'stone',1,.8,.05);
+    for(let i=0;i<16;i++){const a=i*TAU/16,r=i%2?4.2:5.6,m=i%4===0?darkStone:lightStone;
+      k.quad(m,[fx+Math.cos(a-.2)*2.3,.004,fz+Math.sin(a-.2)*2.3],[fx+Math.cos(a)*r,.004,fz+Math.sin(a)*r],[fx+Math.cos(a+.2)*2.3,.004,fz+Math.sin(a+.2)*2.3],[fx+Math.cos(a+.2)*2.3,.004,fz+Math.sin(a+.2)*2.3])}
+    k.lathe(darkStone,fx,.002,fz,[[0,6.2],[.003,6]],48);
+  }else if(motif==='meridian'&&spec.centre){
+    const [cx,cz]=spec.centre,brassLine=mat(0xd9b06a,'satin',1,.3,.8);
+    for(let i=0;i<12;i++){const a=i*TAU/12;k.local(cx+Math.cos(a)*5,0,cz+Math.sin(a)*5,-a,b=>b.floor(brassLine,0,.005,0,7,.05))}
+    for(const r of [3,7.5])k.lathe(mat(0x8f8576,'stone',1,.7,.05),cx,.003,cz,[[0,r+.12],[.002,r]],48);
+  }else if(motif==='rails'){
+    // the old dock railway: two pairs of rails across the square to the quay
+    for(const z of [-9.5,10.5])for(const f of [-.72,.72]){k.box(steel,37,.012,z+f,18,.03,.07);k.box(iron,37,.004,z+f,18,.01,.16)}
+  }
   // twin lanterns
   const lamps=spec.lamps.map(([x,z])=>{street.blocks.push({x,z,r:.2});return [x,0,z,HALF]});
   twinLanterns(e,street,lamps);
   // raised flower beds
   for(const [x,z,w,d] of spec.beds||[]){
-    k.box(band,x,.24,z,w+.3,.48,d+.3);
+    k.box(band,x,.24,z,w+.3,.48,d+.3);k.shade(x,.01,z,w+1.1,d+1.1,.5);
     k.floor(mat(0x5b4632,'ballast',1.4,.9),x,.49,z,w,d);
     for(let i=0;i<Math.round(w*d*7);i++){
       const px=x+(rng()-.5)*(w-.2),pz=z+(rng()-.5)*(d-.2),r=.13+rng()*.12;
@@ -410,7 +467,20 @@ export function liven(e,street,spec){
     street.blocks.push({x,z,halfX:w/2+.18,halfZ:d/2+.18,low:true});
   }
   // a small fountain
-  if(spec.fountain){
+  if(spec.fountain&&spec.motif==='rose'){
+    // Lantern Row's own fountain: an octagonal basin, a column with three bowls,
+    // and on top a wrought-iron lantern that is lit
+    const [x,z]=spec.fountain,iron2=mat(0x2a2e2c,'enamel',.7,.4,.5);
+    k.lathe(band,x,0,z,[[0,2.15],[.5,2.15],[.58,2.0],[.52,1.8],[.12,1.8]],8);
+    k.lathe(mat(0x2f5560,0,1,.06,.5,0,'glass'),x,0,z,[[.42,1.82],[.43,0]],8);
+    k.lathe(band,x,0,z,[[.42,.42],[1.0,.3],[1.05,.95],[1.18,.95],[1.22,.2],[2.0,.18],[2.05,.6],[2.15,.6],[2.2,.14],[2.9,.12],[2.95,.32],[3.05,.12]],16);
+    for(const [y,r] of [[1.12,.92],[2.12,.58],[3.0,.3]])k.lathe(mat(0xbfd8e0,0,1,.05,.3,0,'glass'),x,y,z,[[0,r],[.04,r*.94],[.06,0]],16);
+    for(let i=0;i<8;i++){const a=i*TAU/8;k.rod(mat(0xbfd8e0,0,1,.05,.3,0,'glass'),[x+Math.cos(a)*.9,1.15,z+Math.sin(a)*.9],[x+Math.cos(a)*1.55,.45,z+Math.sin(a)*1.55],.02,4)}
+    k.rod(iron2,[x,3.05,z],[x,3.5,z],.05,6);
+    for(let i=0;i<4;i++){const a=i*HALF+.4;k.rod(iron2,[x+Math.cos(a)*.22,3.5,z+Math.sin(a)*.22],[x+Math.cos(a)*.22,4.15,z+Math.sin(a)*.22],.02,4)}
+    k.box(lantern,x,3.82,z,.32,.55,.32);k.lathe(iron2,x,4.15,z,[[0,.3],[.25,.05],[.35,0]],8);
+    street.blocks.push({x,z,r:2.2,low:true});
+  }else if(spec.fountain){
     const [x,z]=spec.fountain;
     k.lathe(band,x,0,z,[[0,2.1],[.48,2.1],[.55,1.9],[.48,1.75],[.12,1.75]],32);
     k.lathe(mat(0x2f5560,0,1,.06,.5,0,'glass'),x,0,z,[[.4,1.78],[.41,0]],32);
@@ -453,20 +523,231 @@ export function liven(e,street,spec){
   const bins=e.kit();
   bins.lathe(cafeGreen,0,0,0,[[0,.26],[.85,.24],[.9,.28],[.95,0]],12);bins.lathe(brass2,0,0,0,[[.6,.245],[.66,.245]],12);
   bins.build(street.name+' · litter bins',street.parent,(spec.bins||[]).map(([x,z])=>{street.blocks.push({x,z,r:.3,low:true});return [x,0,z]}));
-  // the rest of the city behind the rows
-  const far=e.kit();
-  const [a0,a1]=spec.far||[-2.6,2.6];
-  for(let i=0;i<34;i++){
-    const a=a0+(a1-a0)*i/33,dist=95+rng()*40,cx=36+Math.cos(a)*dist,cz=Math.sin(a)*dist*1.3;
-    const w=12+rng()*16,d=10+rng()*10,h=24+rng()*24,yaw=Math.atan2(36-cx,-cz);   // windows face the square
-    far.local(cx,0,cz,yaw,b=>{
-      b.box(farWall[i%5],0,h/2,0,w,h,d);
-      b.box(farDark,0,h+.9,0,w*.95,1.8,d*.95);
-      for(let f=1;f<h/3.2-1;f++)for(let j=0;j<Math.floor(w/2.6);j++){
-        const x=-w/2+1.3+j*2.6;
-        b.box(rng()<.35?farGlass:farDark,x,f*3.2,d/2+.02,1.1,1.6,.04);
-      }
-    });
+
+}
+
+// Harbour Gate, round 2: the working harbour. A covered fish market with its
+// stalls, the quay's coping, steps down to the water, ladders, ropes from the
+// bollards to the boats, crates, nets and buoys; more boats; a breakwater with a
+// lighthouse, a crane on the pier and the far shore with its town, so the sea
+// does not end in nothing.
+const castIron=mat(0x2f4a44,'enamel',.72,.32,.5),zincRoof=mat(0x7d8a8a,'satin',1.4,.4,.6),ice=mat(0xe8f2f4,'',1,.2,.1);
+const rope=mat(0xc9b48a,'twill',.4,.8),net=mat(0x2c4a3e,'twill',.25,.85),buoyRed=mat(0xd9532c,'enamel',1,.35,.1);
+const crateWood=mat(0x9a7448,'oak',.8,.6,.03),whiteTower=mat(0xf1ece2,'cement',2,.6),redBand=mat(0xb23a2a,'enamel',1,.4,.1);
+const fishSilver=mat(0xb9c4cc,'satin',1,.3,.6),fishPink=mat(0xd9907a,'',1,.5,.05);
+function harbourDetail(e,street){
+  const k=e.kit(),rng=random(4111);
+  // the sea: a band of gentle waves by the quay, flat beyond
+  const wave=mat(0x35606a,0,1,.04,.55,0,'glass');
+  k.grid(wave,60,40,(u,v)=>{const x=52+u*60,z=-60+v*120;return {p:[x,-1.0+.05*Math.sin(x*.9+z*.35)+.035*Math.sin(z*1.3-x*.4),z],u:x*.3,v:z*.3}});
+  // quay coping, mooring rings, steps down to the water, ladders
+  for(let z=-44;z<44;z+=1.25)k.box(granite2,51.45,.07,z,.6,.16,1.2);
+  for(const z of [-30,-14,2,18,34])k.lathe(iron,51.82,-.25,z,[[0,.11],[.02,.13],[.04,0]],10);
+  for(let i=0;i<7;i++)k.box(granite2,52.3+i*.34,-.08-i*.15,-5.2,.36,.16,2.2);
+  k.box(granite2,53.5,-.55,-6.4,2.6,1.1,.3);
+  for(const z of [12,-26])for(const f of [-.22,.22]){k.rod(iron,[51.95,.5,z+f],[51.95,-1.4,z+f],.025,6);for(let y=.3;y>-1.4;y-=.3)k.rod(iron,[51.95,y,z-.22],[51.95,y,z+.22],.018,5)}
+  // ropes from the bollards to the boats
+  for(const [z,bz] of [[-24,-20],[-8,-4],[8,14],[32,30]]){
+    const a=[47.6,.55,z],b=[54.6,.45,bz],pts=[];
+    for(let i=0;i<=10;i++){const t=i/10;pts.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-Math.sin(t*Math.PI)*.45,a[2]+(b[2]-a[2])*t])}
+    k.tube(rope,pts,.025,14,4);
   }
-  far.build('City blocks · '+street.name,street.parent);
+  // crates and a net rack with buoys, by the quay
+  const crates=e.kit();
+  crates.box(crateWood,0,.3,0,.8,.6,.6);for(const y of [.12,.48])crates.box(mat(0x7a5a38,'oak',.8,.6),0,y,0,.82,.06,.62);
+  const spots=[[45.2,16.4,0],[45.2,17.3,.1],[45.25,16.8,.05,.6],[45.2,19.2,-.08],[45.1,-30.5,.3],[44.4,-30.6,0]];
+  crates.build('Harbour · crates',street.parent,spots.map(([x,z,y,h])=>[x,h||0,z,y]));
+  street.blocks.push({x:45.2,z:17.8,halfX:.5,halfZ:1.9},{x:44.75,z:-30.55,halfX:.85,halfZ:.4});
+  k.local(45.3,0,-18,0,b=>{
+    for(const z of [-1.6,1.6]){b.rod(crateWood,[0,0,z],[0,2.4,z],.05,6)}
+    b.rod(crateWood,[0,2.4,-1.7],[0,2.4,1.7],.04,6);
+    b.grid(net,10,8,(u,v)=>({p:[.05*Math.sin(u*9)+.1*v,2.38-v*1.9-Math.sin(u*Math.PI)*.25,-1.6+u*3.2],u:u*3.2,v:v*1.9}));
+    for(const z of [-1.1,-.3,.6])b.ellipsoid(buoyRed,.15,1.2+((z*10)%3)*.1,z,.18,.22,.18,10);
+  });
+  street.blocks.push({x:45.3,z:-18,halfX:.35,halfZ:1.75});
+  // the fish market: cast-iron columns, a zinc roof, three stalls under it
+  const m=e.kit(),[mx,mz]=[36.5,21.5];
+  for(const x of [-3,3])for(const z of [-3.6,3.6]){
+    m.lathe(castIron,mx+x,0,mz+z,[[0,.2],[.3,.16],[.4,.11],[3.5,.09],[3.7,.18],[3.85,.2]],10);street.blocks.push({x:mx+x,z:mz+z,r:.22});
+  }
+  for(const z of [-3.6,3.6])m.box(castIron,mx,3.9,mz+z,6.4,.22,.18);
+  for(const x of [-3,3])m.box(castIron,mx+x,3.9,mz,.18,.22,7.4);
+  for(const f of sides){
+    m.quad(zincRoof,[mx-3.6,3.95,mz+f*4.2],[mx+3.6,3.95,mz+f*4.2],[mx+3.6,5.4,mz],[mx-3.6,5.4,mz]);
+    m.quad(zincRoof,[mx+3.6,5.4,mz],[mx-3.6,5.4,mz],[mx-3.6,3.95,mz+f*4.2],[mx+3.6,3.95,mz+f*4.2]);
+    for(let i=0;i<7;i++){const x=mx-3+i;m.tube(castIron,[[x,3.95,mz+f*4.1],[x,4.6,mz+f*2.4],[x,5.32,mz]],.03,8,4)}
+  }
+  m.box(castIron,mx,5.45,mz,7.3,.12,.3);
+  m.box(black,mx,4.35,mz-4.15,3.4,.55,.06);m.face(e.art.get('pesce'),mx,4.35,mz-4.12,3.2,.5);
+  for(const [i,x] of [-2.1,0,2.1].entries()){
+    const sx=mx+x,sz=mz-.6;
+    m.box(crateWood,sx,.45,sz,1.7,.9,1.1);
+    m.box(ice,sx,.95,sz,1.6,.1,1.0);
+    for(let j=0;j<9;j++)m.ellipsoid(j%4===3?fishPink:fishSilver,sx-.65+(j%5)*.32,1.04,sz-.3+Math.floor(j/5)*.45+(rng()-.5)*.1,.07,.04,.19,7);
+    m.box(white,sx,1.6,sz+.7,1.7,.03,.03);
+    m.box(iron,sx+.6,1.15,sz+.35,.22,.04,.22);m.rod(iron,[sx+.6,1.0,sz+.35],[sx+.6,1.15,sz+.35],.02,5);
+    street.blocks.push({x:sx,z:sz,halfX:.9,halfZ:.6,low:true});
+    if(i!==1)for(let c=0;c<2;c++)m.box(crateWood,sx-.5+c*1.0,.22,sz+1.5,.6,.44,.45);
+  }
+  street.blocks.push({x:mx,z:mz+.9,halfX:2.9,halfZ:.3,low:true});
+  // an anchor on a stone plinth in the middle of the square, and the boat-trip kiosk on the quay
+  m.box(granite2,35.4,.45,0,2,.9,2);m.box(granite2,35.4,.95,0,1.6,.12,1.6);
+  m.rod(iron,[35.4,1,0],[35.4,3.4,0],.09,8);m.rod(iron,[35.4,3.2,-.6],[35.4,3.2,.6],.06,6);
+  m.tube(iron,[[35.4,1.05,-1.0],[35.4,1.4,-.8],[35.4,1.15,-.2],[35.4,1.0,0],[35.4,1.15,.2],[35.4,1.4,.8],[35.4,1.05,1.0]],.07,16,6);
+  m.lathe(iron,35.4,3.45,0,[[0,.18],[.06,.2],[.12,0]],10);
+  street.blocks.push({x:35.4,z:0,halfX:1.05,halfZ:1.05,low:true});
+  m.box(mat(0x23404f,'enamel',.8,.35,.2),44.7,1.3,-3,1.4,2.6,2.2);m.box(white,44.7,2.7,-3,1.7,.2,2.5);
+  m.box(darkGlass2,44,1.5,-3,.04,1,1.6);m.box(black,43.98,2.25,-3,.04,.36,1.9);m.local(43.95,2.25,-3,-HALF,q=>q.face(e.art.get('porto'),0,0,0,1.8,.34));
+  street.blocks.push({x:44.7,z:-3,halfX:.8,halfZ:1.2})
+  m.build('Harbour Gate · fish market',street.parent);
+  // more boats: a sailing boat with its sail furled, and two rowing boats by the steps
+  k.local(55.8,-1.15,-36,.05,b=>{
+    b.box(white,0,.5,0,2.0,1.0,7.0);for(const s of sides)b.quad(white,[s*1,1,3.5],[0,1,5],[0,0,4.6],[s*1,0,3.5]);
+    b.box(crateWood,0,1.04,0,1.8,.06,6.6);
+    b.rod(steel,[0,1,1.2],[0,9.5,1.2],.07,6);b.rod(steel,[0,2.6,1.2],[0,2.6,-2.6],.05,6);
+    b.tube(mat(0xf4efe2,'twill',.5,.7),[[0,2.65,1.1],[0,2.75,-.6],[0,2.7,-2.5]],.18,10,8);
+    b.rod(steel,[0,9.4,1.2],[0,1.1,4.6],.012,4);b.rod(steel,[0,9.4,1.2],[0,1.1,-3.3],.012,4);
+  });
+  for(const [z,c] of [[-3.2,0x2f6b8a],[-1.6,0xb23a2a]])k.local(53.6,-1.08,z,HALF+.1,b=>{
+    b.box(mat(c,'enamel',1,.4,.1),0,.2,0,.95,.4,2.8);b.box(crateWood,0,.36,0,.8,.05,2.6);
+    for(const zz of [-.6,.5])b.box(crateWood,0,.42,zz,.82,.04,.24);
+  });
+  // the breakwater and its lighthouse; a crane on the pier; the far shore
+  k.box(granite2,105,-.6,-62,110,1.2,5);
+  for(let x=52;x<160;x+=3.4)k.box(granite2,x,-.9+((x*13)%7)*.03,-59.2+((x*7)%5)*.2,2.4,1.3,1.6);
+  k.lathe(whiteTower,158,0,-62,[[0,3],[1,2.8],[14,1.9],[14.4,2.4],[14.8,2.4]],20);
+  for(const y of [3.5,8,12.2])k.lathe(redBand,158,y,-62,[[0,2.78-y*.064],[1.4,2.7-y*.064]],20);
+  k.lathe(darkGlass2,158,14.8,-62,[[0,1.6],[2.2,1.6],[2.3,1.2]],16);
+  k.lathe(redBand,158,17.1,-62,[[0,1.8],[1.4,.4],[1.6,0]],16);
+  k.ellipsoid(light(0xfff2c8,4),158,15.9,-62,.7,.7,.7,10);
+  k.box(granite2,75,-.3,48,40,1.6,10);
+  k.local(80,1,48,.6,b=>{
+    for(const s of sides)for(const t of sides)b.rod(castIron,[s*1.6,0,t*1.6],[s*.9,14,t*.9],.12,6);
+    for(let y=2;y<14;y+=2.4)for(const s of sides){b.rod(castIron,[s*1.5,y,-1.4],[s*1.5,y,1.4],.06,5);b.rod(castIron,[-1.4,y,s*1.5],[1.4,y,s*1.5],.06,5)}
+    b.box(mat(0xd9a43a,'enamel',1,.4,.2),0,14.6,0,2.6,2.2,3);
+    b.rod(castIron,[0,15.2,0],[18,22,0],.25,6);b.rod(castIron,[0,15.2,0],[-6,15.8,0],.3,6);b.box(granite2,-6.4,15.4,0,2,1.6,2);
+    b.rod(steel,[17.6,21.8,0],[17.6,8,0],.03,4);b.box(crateWood,17.6,7.4,0,1.4,1.2,1.4);
+  });
+  k.build('Harbour Gate · quay, ropes, boats, breakwater and lighthouse',street.parent);
+  // the far shore: a low hill and a town along the water
+  const far=e.kit();
+  far.ellipsoid(mat(0x8a9070,'',1,.95,0),330,-20,0,40,34,260,18);
+  for(let z=-200,i=0;z<200;z+=11,i++){
+    const h=6+((z*17)%9+9)%9,w=9+((z*7)%4+4)%4;
+    far.box([farWall[0],farWall[2],farWall[4]][i%3],290,h/2,z,9,h,w);
+    far.box(terracotta2,290,h+1,z,9.4,2,w+.2);
+  }
+  far.lathe(whiteTower,288,0,40,[[0,2.4],[26,1.6],[27,0]],10);
+  far.build('Harbour Gate · the far shore',street.parent);
+}
+const granite2=mat(0x9a8f84,'stone',1.6,.6,.08),darkGlass2=mat(0x3a4651,0,1,.12,.4,0,'glass'),terracotta2=mat(0xa65a3c,'',1,.8,.05);
+
+// Observatory Hill, round 2: the library's front (rusticated base, tall windows
+// under pediments between pilasters, a portico of eight columns on a podium,
+// dentils and an attic balustrade), the observatory (on a terrace, a portico, a
+// drum with pilasters, a ribbed dome with its slit and the telescope looking out)
+// and the classical gardens (box hedges, an armillary sphere, a statue).
+const lawn=mat(0x5d7d3c,'twill',2.2,.92,0),hedge=mat(0x3b5a2c,'twill',.8,.9,0);
+function civicLibrary2(e,street,k){
+  k.local(17.6,0,0,HALF,b=>{
+    b.box(marble,0,7.5,-6,64,15,12);
+    for(let y=.4;y<4;y+=.5)b.box(granite2,0,y,.03,64,.44,.1);
+    b.box(marble,0,4.15,.15,64,.3,.36);
+    for(let x=-30;x<=30;x+=4.4){
+      if(Math.abs(x)<12.6)continue;
+      b.box(marble,x-2.2,9,.12,.7,9.2,.26);
+      b.box(limestone2,x,8.4,.1,2.3,5.6,.14);b.box(windowGlass,x,8.4,.17,1.8,5.0,.02);b.box(warm,x,8.4,.16,1.6,4.8,.02);
+      for(const yy of [7.1,9.6])b.box(marble,x,yy,.2,1.8,.06,.05);b.box(marble,x,8.4,.2,.06,5,.05);
+      b.box(marble,x,5.45,.28,2.6,.16,.36);
+      b.quad(marble,[x-1.5,11.4,.32],[x+1.5,11.4,.32],[x,12.2,.32],[x,12.2,.32]);b.box(marble,x,11.33,.25,3.1,.14,.3);
+    }
+    // portico on its podium (between the stair exits)
+    b.box(marble,0,.6,1.7,24,1.2,3.4);
+    for(let i=0;i<3;i++)b.box(granite2,0,.2+i*.2-.6,3.5+i*.35-.0,22-i*.6,.2,.4);
+    for(let i=0;i<8;i++){const x=-10.5+i*3;b.lathe(marble,x,1.2,2.6,[[0,.6],[.35,.52],[.5,.46],[9.6,.4],[9.9,.56],[10.3,.62],[10.4,.62]],16)}
+    b.box(marble,0,12.1,2.2,24.4,.8,2.4);b.box(limestone2,0,11.55,3.36,24.4,.3,.12);
+    b.box(black,0,11.95,3.4,9,.7,.05);b.face(e.art.get('library'),0,11.95,3.43,8.6,.66);
+    b.quad(marble,[-12.4,12.5,3.3],[12.4,12.5,3.3],[0,15.6,3.3],[0,15.6,3.3]);
+    b.quad(marble,[0,15.6,1.1],[12.4,12.5,1.1],[12.4,12.5,3.4],[0,15.6,3.4]);b.quad(marble,[-12.4,12.5,1.1],[0,15.6,1.1],[0,15.6,3.4],[-12.4,12.5,3.4]);
+    b.ellipsoid(limestone2,0,13.4,3.35,1.1,.55,.1,12);
+    b.box(oak,0,3.6,.07,3.2,4.8,.06);for(const f of sides)b.box(marble,f*1.9,3.6,.2,.4,5,.3);
+    // dentils and the attic balustrade
+    for(let x=-31.8;x<=31.8;x+=.42)b.box(limestone2,x,14.75,.2,.2,.18,.22);
+    b.box(marble,0,15.1,.15,64.4,.4,.6);
+    for(let x=-31.6;x<=31.6;x+=.36)b.lathe(marble,x,15.3,.05,[[0,.08],[.12,.11],[.3,.06],[.5,.1],[.6,.08]],6);
+    b.box(marble,0,15.95,.05,64,.14,.3);
+  });
+  street.blocks.push({x:19.9,z:0,halfX:2.3,halfZ:11.6,low:true});
+}
+function observatory(e,street,k){
+  k.local(62,0,0,-HALF,b=>{
+    b.box(granite2,0,.75,-8,26,1.5,18);
+    for(let i=0;i<4;i++)b.box(granite2,0,.19+i*.37-.0,1.5+i*.35,9-i*.5,.38,.4);
+    b.box(marble,0,6,-8,22,9,16);
+    for(const x of [-10.6,-5.3,5.3,10.6])b.box(marble,x,6,.12,.7,9,.26);
+    for(const x of [-8,-2.7,2.7,8]){
+      b.box(limestone2,x,5.6,.1,2,4.4,.12);b.box(windowGlass,x,5.4,.17,1.5,3.6,.02);b.box(warm,x,5.4,.16,1.3,3.4,.02);
+      b.lathe(limestone2,x,7.2,.13,[[0,.78],[.05,.8],[.1,0]],12);
+    }
+    b.box(marble,0,10.6,.2,22.6,.4,.6);b.box(limestone2,0,10.95,.25,22.8,.3,.7);
+    // portico
+    for(const x of [-3.6,-1.2,1.2,3.6])b.lathe(marble,x,1.5,1.8,[[0,.42],[.3,.36],[6.8,.3],[7.1,.42],[7.3,.46]],14);
+    b.box(marble,0,9.15,1.4,8.6,.7,2.2);b.quad(marble,[-4.3,9.5,2.5],[4.3,9.5,2.5],[0,11.4,2.5],[0,11.4,2.5]);
+    b.box(oak,0,3.4,.08,2.4,3.8,.06);
+    b.box(black,0,8.3,2.52,7.6,.66,.04);b.face(e.art.get('observatory'),0,8.3,2.55,7.4,.62);
+    // the drum, its pilasters and the ribbed dome with the slit
+    const cz=-8;
+    b.lathe(marble,0,11.1,cz,[[0,6.5],[.3,6.4],[2.6,6.3],[2.9,6.6],[3.2,6.2]],40);
+    for(let i=0;i<20;i++){const a=i*TAU/20;b.local(Math.sin(a)*6.42,12.4,cz+Math.cos(a)*6.42,a,q=>{q.box(marble,0,0,0,.5,2.4,.16);if(i%2)q.box(darkGlass2,0,.1,.06,.36,1.3,.02)})}
+    const prof=[[0,6.1],[1.4,5.85],[2.8,5.1],[3.9,4],[4.7,2.6],[5.2,1.2],[5.35,.3]];
+    b.lathe(dome,0,14.3,cz,prof,40);
+    for(let i=0;i<16;i++){const a=i*TAU/16;b.tube(brass2,prof.map(([y,r])=>[Math.sin(a)*(r+.04),14.3+y,cz+Math.cos(a)*(r+.04)]),.06,14,4)}
+    b.local(0,14.3,cz,0,q=>{for(const [y0,y1,r0,r1] of [[0,1.4,6.15,5.9],[1.4,2.8,5.9,5.15],[2.8,3.9,5.15,4.05],[3.9,4.7,4.05,2.65],[4.7,5.3,2.65,1.2]])q.quad(darkGlass2,[-.55,y0,r0+.02],[.55,y0,r0+.02],[.55,y1,r1+.02],[-.55,y1,r1+.02])});
+    b.rod(mat(0xe8e2d4,'satin',1,.3,.5),[0,15.8,cz+3],[0,19.6,cz+6.6],.32,12);
+    b.lathe(limestone2,0,19.6,cz,[[0,.7],[.9,.6],[1.1,.8],[1.25,0]],12);
+    b.rod(iron,[0,20.8,cz],[0,22.4,cz],.04,6);b.box(iron,.5,22.2,cz,1,.04,.04);
+  });
+}
+function parterres(e,street,k){
+  for(const f of sides){
+    const z0=f*16,z1=f*28,zc=f*22,x0=34.8,x1=40.2,h=.5;
+    for(const z of [z0,z1]){k.box(hedge,(x0+x1)/2,h/2,z,x1-x0,h,.45);street.blocks.push({x:(x0+x1)/2,z,halfX:(x1-x0)/2,halfZ:.23,low:true})}
+    for(const x of [x0,x1])for(const [a,b] of [[z0,zc-f*1.6],[zc+f*1.6,z1]]){const zz=(a+b)/2,len=Math.abs(b-a);k.box(hedge,x,h/2,zz,.45,h,len);street.blocks.push({x,z:zz,halfX:.23,halfZ:len/2,low:true})}
+    for(const [a,b] of [[[x0+.4,z0+f*.4],[36.6,zc-f*1.4]],[[x1-.4,z0+f*.4],[38.6,zc-f*1.4]],[[x0+.4,z1-f*.4],[36.6,zc+f*1.4]],[[x1-.4,z1-f*.4],[38.6,zc+f*1.4]]]){
+      const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,len=Math.hypot(b[0]-a[0],b[1]-a[1]),yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);
+      k.local(mx,0,mz,yaw,q=>q.box(hedge,0,.2,0,.3,.4,len));
+    }
+    k.lathe(limestone2,37.5,0,zc,[[0,.7],[.5,.6],[.6,.42],[1.3,.38],[1.4,.55],[1.5,0]],12);
+    if(f>0){
+      for(const [rx,rz] of [[0,0],[HALF,0],[.5,.9]])k.local(37.5,2.6,zc,rx,q=>q.tube(brass2,Array.from({length:25},(_,i)=>[Math.cos(i*TAU/24)*.95,Math.sin(i*TAU/24)*.95,0]),.04,24,5,true),rz);
+      k.rod(brass2,[37.5,1.5,zc],[37.5,3.7,zc],.03,5);k.ellipsoid(brass2,37.5,2.6,zc,.14,.14,.14,8);
+    }else{
+      k.lathe(marble,37.5,1.5,zc,[[0,.42],[.6,.36],[1.4,.26],[1.7,.2],[1.85,.12],[1.95,0]],12);
+      k.ellipsoid(marble,37.5,3.62,zc,.13,.16,.13,8);
+      k.rod(marble,[37.55,3.0,zc],[37.9,3.9,zc],.05,5);k.ellipsoid(brass2,37.95,4.05,zc,.2,.2,.2,10);
+    }
+    street.blocks.push({x:37.5,z:zc,r:.8,low:true});
+  }
+}
+const limestone2=mat(0xdac6a9,'cement',2.74,.637),brass2b=0;
+
+// A smooth curve through points (Catmull-Rom), sampled with its direction.
+class CatmullRom{
+  constructor(p){this.p=p}
+  at(t){
+    const p=this.p,n=p.length-1,s=Math.min(n-1e-6,t*n),i=Math.floor(s),u=s-i;
+    const P=j=>p[Math.max(0,Math.min(n,j))],a=P(i-1),b=P(i),c=P(i+1),d=P(i+2);
+    const f=(k)=>.5*((2*b[k])+(-a[k]+c[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u*u+(-a[k]+3*b[k]-3*c[k]+d[k])*u*u*u);
+    const g=(k)=>.5*((-a[k]+c[k])+2*(2*a[k]-5*b[k]+4*c[k]-d[k])*u+3*(-a[k]+3*b[k]-3*c[k]+d[k])*u*u);
+    return [f(0),f(1),g(0),g(1)];
+  }
+}
+
+// Lawns, round 3: mown stripes in two greens with a darker, longer edge (a flat
+// saturated green reads as a carpet).
+const mownA=mat(0x6c8646,'twill',2.4,.95,0),mownB=mat(0x5e7a3e,'twill',2.4,.95,0),verge=mat(0x4d6633,'twill',1.6,.95,0);
+function lawnPatch(k,x,z,w,d){
+  k.floor(verge,x,.018,z,w,d);
+  const n=Math.max(3,Math.round((w-.8)/1.6));
+  for(let i=0;i<n;i++)k.floor(i%2?mownA:mownB,x-(w-.8)/2+(i+.5)*(w-.8)/n,.022,z,(w-.8)/n,d-.8);
 }

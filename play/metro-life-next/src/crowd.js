@@ -411,7 +411,7 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
   }
   const outside=[[world.lanterns,[[31,-8,.6],[38.5,6,-2.4],[24.6,24,2.9]],[[36.4,-23],[44,18]]],
     [world.kiln,[[33.2,-4.5,1.1],[38.4,10,-1.8],[26.4,20.5,-.4]],[[37.6,-6.4],[43.2,0]]],
-    [world.harbour,[[45.8,-20,HALF],[40,8,-.8],[45.6,4,HALF+.3]],[[44.6,-12],[36,22]]],
+    [world.harbour,[[45.8,-21.5,HALF],[40,8,-.8],[45.6,4,HALF+.3]],[[44.6,-12],[36,-22]]],
     [world.hill,[[34,-2.2,1.4],[40,-9,.2],[27,14,2.2]],[[36,-4.2],[44,12]]]];
   for(const [n,[street,standing,seats]] of outside.entries()){
     if(!street)continue;
@@ -419,6 +419,19 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     seats.forEach(([x,z],j)=>sit(street,(n*3+j*7+1)%15,x,z,{bow:.15,lookTint:tints[(n+j*2)%tints.length]}));
   }
 
+  // Round 4, the life of each square: people at the café tables, vendors behind the fish stalls and
+  // their customers, someone at the bakery window, by the pond, at the statue.
+  const tint=i=>[[.7,.8,1.1],[1.2,.8,.6],[.62,.75,.95],[1.5,.6,.3],[.9,.9,.9],[1.3,.5,.45],[.8,1.2,.7]][i%7];
+  const life=[
+    [world.lanterns,{sit:[[24.5,27.75],[27.5,29.25],[30.5,27.75]],stand:[[29,31,0],[25.2,30.9,-.2]]}],
+    [world.kiln,{sit:[[23,27.75],[29,29.25]],stand:[[33.9,-1.6,HALF+.3],[25.4,30.8,.15]]}],
+    [world.harbour,{sit:[[23,-27.75],[26,-29.25],[29,-27.75]],stand:[[36.5,22.15,Math.PI],[38.6,21.95,Math.PI],[35.4,19.2,0],[38.1,19.4,.3],[47.2,10,HALF]]}],
+    [world.hill,{sit:[[32,27.75],[35,29.25]],stand:[[36.6,-19.6,-.2],[31.2,30.8,0]]}]];
+  for(const [n,[street,{sit:seats,stand}]] of life.entries()){
+    if(!street)continue;
+    seats.forEach(([x,z],j)=>{try{sit(street,(n*7+j*4+3)%15,x,z,{bow:.18,look:(j-1)*.2,lookTint:tint(n+j)})}catch{}});
+    stand.forEach(([x,z,yaw],j)=>anchor(street,(n*5+j*3+6)%15,x,z,yaw,{look:(j%2?.25:-.2),bow:.06,lookTint:tint(n*2+j)}));
+  }
   // People strolling across the new squares: out along one lane and back.
   const lanes={3:[42.5,28.5],4:[41.2,29],6:[42.6,31],7:[42.6,33]};
   for(const [n,[sid,[xa,xb]]] of Object.entries(lanes).entries()){

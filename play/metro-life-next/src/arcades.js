@@ -16,7 +16,7 @@ const houseColors=[0xd1a780,0xf0ddbd,0xe3ba88,0xefdbbd,0xcd815e,0xd5a476,0xeacc9
 const shutters=[0x7e3433,0x21534b,0x414353,0x304959,0x563728,0x295043,0x2a3142,0x754329];
 const interiors=[0xa66d42,0x7c5536,0x874b30,0x7f6553,0xad7446,0x916445,0x705139,0x90442b];
 
-function windowModule(e,parent,places,kind){
+export function windowModule(e,parent,places,kind){
   if(!places.length)return;
   const k=e.kit(),frame=kind%2?bronze:linen;
   const open=kind===1;
@@ -47,7 +47,7 @@ function windowModule(e,parent,places,kind){
   k.build('Promenade · casements and shutters',parent,places);
 }
 
-function balcony(e,parent,places){
+export function balcony(e,parent,places){
   const k=e.kit();
   k.box(limestone,0,0,.423,2.323,.185,1.04);
   k.box(reveal,0,.068,.442,2.391,.076,1.098);
