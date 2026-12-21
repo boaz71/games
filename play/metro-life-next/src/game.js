@@ -7,6 +7,7 @@ import {populate,loadCast} from './crowd.js';
 import {SoundScene} from './sound.js';
 import {Art} from './graphics.js';
 import {tripAt,boardAt,STOPS,lineOf,M2} from './timetable.js';
+import {Touch,touchScreen} from './touch.js';
 import {Player,START} from './player.js';
 import {Interface,readSettings} from './ui.js';
 import {directTour,TOUR_DURATION} from './tour.js';
@@ -89,6 +90,7 @@ class Experience{
     this.sound?.pause(true);
   }
   capture(){
+    if(this.touch)return;   // touch screens look by dragging (touch.js)
     if(this.mode==='play'&&!this.panel&&document.pointerLockElement!==canvas){
       try{
         const p=canvas.requestPointerLock?.();
@@ -380,19 +382,21 @@ class Experience{
     canvas.addEventListener('pointerdown',ev=>{
       if(this.panel||this.mode!=='play'||ev.button!==0)return;
       if(!document.pointerLockElement){
-        this.drag=[ev.clientX,ev.clientY];canvas.setPointerCapture?.(ev.pointerId);
+        // (one finger looks while another holds the joystick: follow only this pointer)
+        this.drag=[ev.clientX,ev.clientY];this.dragId=ev.pointerId;this.dragScale=ev.pointerType==='touch'?2.3:1;try{canvas.setPointerCapture?.(ev.pointerId)}catch{}
         if(ev.pointerType==='mouse')this.capture();
       }
     });
     window.addEventListener('pointermove',ev=>{
       if(this.panel||this.mode!=='play')return;
       if(document.pointerLockElement===canvas)mouse(ev.movementX,ev.movementY);
-      else if(this.drag){
-        mouse(ev.clientX-this.drag[0],ev.clientY-this.drag[1]);
+      else if(this.drag&&ev.pointerId===this.dragId){
+        mouse((ev.clientX-this.drag[0])*this.dragScale,(ev.clientY-this.drag[1])*this.dragScale);
         this.drag=[ev.clientX,ev.clientY];
       }
     });
-    window.addEventListener('pointerup',()=>this.drag=null);
+    window.addEventListener('pointerup',ev=>{if(ev.pointerId===this.dragId||ev.pointerType==='mouse')this.drag=null});
+    window.addEventListener('pointercancel',ev=>{if(ev.pointerId===this.dragId)this.drag=null});
     document.addEventListener('pointerlockchange',()=>{
       if(document.pointerLockElement===canvas)this.drag=null;
       else if(this.mode==='play'&&!this.panel&&!this.qa)this.open('pause');
@@ -440,6 +444,7 @@ class Experience{
     });
     window.addEventListener('keyup',ev=>this.keys.delete(ev.code));
     window.addEventListener('blur',()=>{this.keys.clear();this.drag=null});
+    if(touchScreen())this.touch=new Touch(this);
     window.addEventListener('resize',()=>this.resize());
     document.addEventListener('visibilitychange',()=>{
       this.last=performance.now();
@@ -489,6 +494,7 @@ class Experience{
     if(this.ambience&&this.mode!=='welcome')this.ambience.update(c.position,placeOf(c.position),sim);
     this.sim=sim;e.draw(sim);
     this.ui.update(now);
+    this.touch?.update();
     this.redraw=false;
   }
   run(){

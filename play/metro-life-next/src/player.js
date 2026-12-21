@@ -199,8 +199,10 @@ export class Player {
   }
   update(dt,keys,sim,footstep){
     const active=this.free||this;
-    const side=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),front=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-    const fast=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    // keys, plus the touch joystick (touch.js) as an analog stick
+    const stick=keys.stick||{x:0,y:0};
+    const side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+stick.x,front=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+stick.y;
+    const fast=keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stick.x,stick.y)>.97;
     const speed=(this.free?fast?14:5.1:fast?3.67:1.69)/Math.max(1,Math.hypot(side,front));
     const xSpeed=(side*Math.cos(active.yaw)-front*Math.sin(active.yaw))*speed;
     const zSpeed=(-front*Math.cos(active.yaw)-side*Math.sin(active.yaw))*speed;

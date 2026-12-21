@@ -33,7 +33,8 @@ const helpList=[
 const $=id=>document.getElementById(id);
 const storage='aurelia-m1-preferences-v1';
 export function readSettings(gpu) {
-  const defaults={quality:/HD Graphics 4|SwiftShader|llvmpipe/i.test(gpu)?'Performance':'Balanced',volume:52,muted:false,fov:63,sensitivity:35,motion:true,captions:true};
+  const phone=matchMedia('(pointer: coarse)').matches;
+  const defaults={quality:phone||/HD Graphics 4|SwiftShader|llvmpipe/i.test(gpu)?'Performance':'Balanced',volume:52,muted:false,fov:63,sensitivity:35,motion:true,captions:true};
   try {
     const pref=JSON.parse(localStorage.getItem(storage));
     if(pref&&Object.hasOwn(presets,pref.quality)){
@@ -68,6 +69,7 @@ export class Interface{
         <div id="station" class="glass"></div>
         <div id="wallet" class="glass"></div>
         <div id="quick" class="glass"><kbd>WASD</kbd> Walk <i></i> <span>Mouse to look</span> <i></i> <kbd>E</kbd> Interact <i></i> <kbd>Esc</kbd> Menu</div>
+        <div id="quick-touch" class="glass">Joystick to walk <i></i> Drag to look <i></i> Tap the round button to act</div>
         <div id="dot"></div>
         <div id="tags"></div>
         <div id="context" class="glass" hidden></div>
