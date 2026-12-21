@@ -142,7 +142,8 @@ function rowsOf(e,street,style,seed,rows,back=[]){
   for(const [ox,oz,yaw,start,n] of ring)back.push([ox,oz,yaw,start,Array.from({length:n},(_,i)=>15+((i*7+seed*3)%5)*1.6),{far:true,levels:5+((seed+ox)%3+3)%3,depth:14}]);
   for(const [ox,oz,yaw,start,widths,extra] of back){
     let x=start;
-    for(const w of widths){const c=x+w/2;b.house(ox+c*Math.cos(yaw),oz-c*Math.sin(yaw),yaw,{w,hero:false,ground:'plain',...extra});x+=w}
+    // (second rows show only their upper floors over the first: flat windows, as Codex's background blocks)
+    for(const w of widths){const c=x+w/2;b.house(ox+c*Math.cos(yaw),oz-c*Math.sin(yaw),yaw,{w,hero:false,ground:'plain',far:true,...extra});x+=w}
   }
   b.finish();
   return b;
@@ -289,21 +290,27 @@ const blueDoor=mat(0x1f4a6e,'enamel',1,.35,.2),hull=mat(0xe8e2d4,'enamel',1,.3,.
 const hullDark=mat(0x24435c,'enamel',1,.3,.15),deck=mat(0x8a6a48,'oak',1,.6,.02);
 const sea=mat(0x2b5866,0,1,.05,.55,0,'glass'),quayStone=mat(0xa79c8a,'stone',1.8,.6,.08);
 // A small fishing boat floating at the quay: hull, bow, wheelhouse and mast.
+// A fishing boat: a curved hull (round bilge, sheer rising to the bow, a pointed stem), a rubbing strake,
+// deck, wheelhouse with windows, mast and a boom, a few fenders. It floats at the quay.
 function boat(k,x,z,len,yaw,paint){
-  k.local(x,-1.0,z,yaw,b=>{
-    const w=2.4,h=1.5,body=len*.78;
-    b.box(paint,0,h/2,-len*.1,w,h,body);
-    b.box(mat(0x8f2f24,'enamel',1,.4,.1),0,.18,-len*.1,w+.02,.36,body+.02);
-    // the bow: two slanted sides meeting at the stem
-    for(const s of sides)b.quad(paint,[s*w/2,h,body/2-len*.1],[0,h,len/2],[0,0,len/2-.4],[s*w/2,0,body/2-len*.1]);
-    b.quad(paint,[-w/2,h,body/2-len*.1],[w/2,h,body/2-len*.1],[0,h,len/2],[0,h,len/2]);
-    b.box(deck,0,h+.03,-len*.1,w-.2,.06,body-.2);
-    b.box(white,0,h+.75,-len*.22,1.5,1.4,1.9);
-    b.box(paint,0,h+1.5,-len*.22,1.7,.1,2.1);
-    b.box(windowGlass,0,h+.95,-len*.22+.96,1.2,.5,.02);
-    b.rod(iron,[0,h,len*.18],[0,h+5.2,len*.18],.05,6);
-    b.rod(iron,[0,h+3.6,len*.18],[0,h+.4,-len*.42],.012,4);
-    b.box(mat(0xf2b134,'enamel',1,.4,.1),.9,h+.25,len*.05,.35,.35,.35);
+  k.local(x,-1.15,z,yaw,b=>{
+    const W=1.35,D=1.25;
+    const half=u=>{const bow=u>.62?1-((u-.62)/.38)**2:1,stern=u<.06?.86+u*2.3:1;return W*Math.max(.02,bow)*stern};
+    const sheer=u=>D+.35*Math.max(0,u-.5)**2*4;
+    b.grid(paint,20,10,(u,v)=>{const a=(v-.5)*Math.PI,hw=half(u),zz=(u-.42)*len;
+      return {p:[Math.sin(a)*hw,sheer(u)-Math.cos(a)*D*(u>.62?1-(u-.62)*.9:1),zz],u:zz,v:v*3}});
+    b.grid(mat(0x8f2f24,'enamel',1,.4,.1),20,1,(u,v)=>({p:[(v-.5)*2*half(u)*1.01,.02+v*0,(u-.42)*len],u,v}));
+    for(const s of [-1,1])b.tube(mat(0x5a3a22,'oak',1,.6),Array.from({length:12},(_,i)=>{const u=.03+i*.085;return [s*half(u)*1.02,sheer(u)-.12,(u-.42)*len]}),.05,24,5);
+    b.grid(deck,1,16,(u,v)=>({p:[(u-.5)*2*half(v*.97)*.94,sheer(v*.97)-.08,(v*.97-.42)*len],u,v}));
+    const cz=-.12*len;
+    b.box(white,0,sheer(.3)+.6,cz,1.5,1.25,1.9);b.box(paint,0,sheer(.3)+1.27,cz,1.7,.1,2.1);
+    for(const s of [-1,1])b.box(windowGlass,s*.76,sheer(.3)+.78,cz,.02,.42,1.4);
+    b.box(windowGlass,0,sheer(.3)+.8,cz+.96,1.2,.45,.02);
+    b.rod(iron,[0,sheer(.6),.16*len],[0,sheer(.6)+5.4,.16*len],.05,6);
+    b.rod(iron,[0,sheer(.6)+1.4,.16*len],[0,sheer(.6)+1.3,-.3*len],.035,5);
+    b.rod(iron,[0,sheer(.6)+5.2,.16*len],[0,sheer(.95)+.1,.53*len],.01,4);
+    for(const zz of [-.25,.05,.3])b.ellipsoid(mat(0xe8e2d4,'',1,.5,.05),-half(.5)-.12,sheer(.5)-.6,zz*len,.12,.22,.12,8);
+    b.box(mat(0xf2b134,'enamel',1,.4,.1),.75,sheer(.4)+.18,.0,.4,.36,.4);
   });
 }
 export function harbourGate(e,s){
@@ -459,11 +466,13 @@ export function liven(e,street,spec){
   for(const [x,z,w,d] of spec.beds||[]){
     k.box(band,x,.24,z,w+.3,.48,d+.3);k.shade(x,.01,z,w+1.1,d+1.1,.5);
     k.floor(mat(0x5b4632,'ballast',1.4,.9),x,.49,z,w,d);
-    for(let i=0;i<Math.round(w*d*7);i++){
-      const px=x+(rng()-.5)*(w-.2),pz=z+(rng()-.5)*(d-.2),r=.13+rng()*.12;
-      k.ellipsoid(shrubGreens[i%5],px,.55+r*.6,pz,r,r*.8,r,7);
-      if(rng()<.55)k.ellipsoid(blooms[(i*3)%blooms.length],px+(rng()-.5)*.1,.62+r*1.1,pz+(rng()-.5)*.1,.06,.05,.06,6);
+    // leaf cards with the leaf texture, as Codex's beds in Civic Gardens (no balls), and a few flowers
+    const leafRect=e.art.get('leafMass').rect,greens=[0x3d662b,0x60773b,0x439155,0x405f37,0x7d9347].map(c=>({...mat(c,25,1,.816),rect:leafRect}));
+    for(let j=0;j<Math.round(w*d*40);j++){
+      const ax=rng()-.5,az=rng()-.5,mid=1-.91*(ax*ax+az*az),h=.55*(.45+.45*rng())*mid,span=.32+.22*rng();
+      k.local(x+ax*(w-.15),.49+h*.64,z+az*(d-.15),rng()*TAU,q=>q.quad(greens[Math.floor(rng()*5)],[-span*.5,h*.76,0],[span*.5,h*.76,0],[span*.5,-h*.94,.07],[-span*.5,-h*.94,.07],undefined,[.94,1,.46,.37]),(rng()-.5)*1.2,(rng()-.5)*1.3);
     }
+    for(let j=0;j<Math.round(w*d*5);j++)k.ellipsoid(blooms[(j*3)%blooms.length],x+(rng()-.5)*(w-.3),.82+rng()*.22,z+(rng()-.5)*(d-.3),.055,.045,.055,6);
     street.blocks.push({x,z,halfX:w/2+.18,halfZ:d/2+.18,low:true});
   }
   // a small fountain

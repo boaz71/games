@@ -1,0 +1,18 @@
+{
+ "name": "Metro Life Next",
+ "short_name": "Metro Life",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#0b1622",
+ "theme_color": "#0b1622",
+ "icons": [
+  {
+   "src": "assets/roundel.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}

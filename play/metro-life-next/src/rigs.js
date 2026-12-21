@@ -2,6 +2,17 @@
 // this particular set of source meshes, not to an abstract T pose.
 // Bones 0 pelvis, 1 chest, 2 neck, 3-8 legs, 9-10 arms, 11 bag, 12 coat.
 export const BONE_COUNT=13;
+// Who can do what (Codex's people are sculpted figures with a small rig):
+// walking needs a leg rig (limbs); a seated figure (sits) can only sit; a
+// standing figure without limbs can stand or sit, never walk.
+export const canWalk=id=>!!roles[id].limbs;
+export const canStand=id=>!roles[id].sits;
+export const canSit=id=>!!roles[id].sits||!!roles[id].limbs;
+const pool=test=>roles.map((_,i)=>i).filter(test);
+// A deterministic choice from the figures that can do it.
+// A wrong figure for an activity: thrown, or listed when globalThis.castFaults is an array (tests).
+export function castFault(message){if(Array.isArray(globalThis.castFaults))globalThis.castFaults.push(message);else throw new Error(message)}
+export const cast=(kind,n)=>{const p=pool(kind==='walk'?canWalk:kind==='sit'?canSit:canStand);return p[((n%p.length)+p.length)%p.length]};
 export const roles=[
   {name:'traveler-with-suitcase',height:1.67,
     neck:[.069,1.445,.022],chest:[.067,1.01,.046],hips:[.074,.897,.024],

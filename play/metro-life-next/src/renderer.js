@@ -9,6 +9,8 @@ import { TIDE } from './basin.js';
 import { STOPS } from './timetable.js';
 
 export const presets={
+  // Phones and tablets (touch.js picks it by default): a lower internal resolution, shorter range, no mirrors.
+  Mobile:     {limit: 760,aa:0,post:false,mirror:0,ao:false,bloom:false,range:76,lod:.45,aniso:1},
   Performance:{limit: 900,aa:0,post:false,mirror:0,ao:false,bloom:false,range:85,lod:.58,aniso:2},
   Balanced:   {limit:1152,aa:0,post:true,mirror:.29,ao:false,bloom:true,range:94,lod:.78,aniso:4},
   High:       {limit:1600,aa:0,post:true,mirror:.44,ao:true,bloom:true,range:104,lod:1,aniso:6},

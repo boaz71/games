@@ -174,3 +174,12 @@ select{border:1px solid #ffffff52;background:#1a3045;border-radius:7px;padding:7
 @media (orientation:portrait) and (pointer:coarse){
   #touch .turn{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;background:#0b1622f2;font-size:20px;pointer-events:auto;text-align:center;padding:30px}
 }
+/* safe areas (notches, rounded corners) and a welcome screen that fits a phone held sideways */
+#touch .stick{left:max(4.5vw,calc(env(safe-area-inset-left) + 14px));bottom:max(7vh,calc(env(safe-area-inset-bottom) + 12px))}
+#touch .act{right:max(5vw,calc(env(safe-area-inset-right) + 16px));bottom:max(9vh,calc(env(safe-area-inset-bottom) + 16px))}
+#touch .tbar{right:max(3vw,calc(env(safe-area-inset-right) + 10px))}
+@media (max-height:500px){
+  .touch #welcome h1{font-size:44px;line-height:1}
+  .touch #welcome .intro{gap:8px}
+  .touch #welcome .intro .places,.touch #welcome .intro button{transform:scale(.9);transform-origin:left center}
+}

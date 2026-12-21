@@ -79,11 +79,14 @@ export class Trip{
   // The airport, from Departure Gate: check in (a boarding pass), security, then the gate. stage: checked, screened, boarded.
   // taken(seat) says a seat is already occupied aboard; the desk gives the next free one
   checkIn(f,taken=()=>false){
-    let seat;
-    for(let k=0;k<88;k++){
-      seat=(8+(f.code.charCodeAt(3)+this.rides*7+(k>>2))%22)+(this.window?'AF'[k%2]:'ACDF'[(this.bought.length+f.code.length+k)%4]);
-      if(!taken(seat))break;
+    let seat=null;
+    for(let k=0;k<88&&!seat;k++){
+      const s=(8+(f.code.charCodeAt(3)+this.rides*7+(k>>2))%22)+(this.window?'AF'[k%2]:'ACDF'[(this.bought.length+f.code.length+k)%4]);
+      if(!taken(s))seat=s;
     }
+    // none of the preferred seats is free: any free seat in the cabin, else the flight is full
+    for(let row=1;row<=30&&!seat;row++)for(const c of 'ACDF')if(!seat&&!taken(row+c))seat=row+c;
+    if(!seat)return null;
     this.flight={code:f.code,city:f.city,time:f.time,gate:f.gate,seat,stage:'checked',departure:f.departure};this.save();
     return this.flight;
   }

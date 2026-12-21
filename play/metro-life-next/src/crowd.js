@@ -8,6 +8,7 @@ import {HALF} from './math.js';
 import {luggage} from './furniture.js';
 import {mat} from './materials.js';
 import {HOMES,CAST} from './homes.js';
+import {cast as castFor,canSit,canStand,roles,castFault} from './rigs.js';
 
 const rust=[1.466,.389,.157],indigo=[.33,.642,1.46],denim=[.317,.637,.81];
 function book(e,a){
@@ -34,7 +35,8 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
   const [plaza,market,airport]=world.stations,train=world.train;
   function anchor(s,id,x,z,yaw,opts={}){
     const seated=!!opts.sit;
-    const a=lib.make(id,s.parent,{seed:randomPhase(actors.length),still:true,...opts});
+    if(seated?!canSit(id):!canStand(id))castFault('Cast '+id+' ('+roles[id].name+') cannot '+(seated?'sit':'stand')+' ('+(s.name||s.code||'train')+' '+x.toFixed(1)+','+z.toFixed(1)+')');
+    const a=lib.make(id,s.parent,{seed:randomPhase(actors.length),still:true,...opts});a.cast=id;a.kind=seated?'sit':'stand';
     a.actor.position.set(x,0,z);a.actor.rotation.y=yaw;
     if(opts.paper)a.paper=book(e,a);
     if(opts.resident){a.resident=opts.resident;a.on=s===train?null:s.id;a.rode=true}
@@ -282,7 +284,7 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     }
     // Baggage claim (terminal.js): two passengers wait at belt 1, and two arrivals come out of the Gate A1 doors
     // while they are open (162-170 s), wait at the belt, then leave by the arrivals exit for the M1.
-    anchor(airport,1,14.75,-19.6,Math.PI,{bow:.12,look:.25,lookTint:[.8,.7,.6]});
+    anchor(airport,5,14.75,-19.6,Math.PI,{bow:.12,look:.25,lookTint:[.8,.7,.6]});
     anchor(airport,13,14.6,-23.95,0,{bow:.15,look:.1,lookTint:[1.2,.9,.7]});
     const timed=(a,t0,t1)=>{const tick=a.tick;a.tick=(sim,avoid)=>{const t=((sim.t%246)+246)%246;a.actor.visible=t>=t0&&t<=t1;if(a.actor.visible)tick(sim,avoid)};return a};
     const fromGate=[[29.43,-14.3],[27.7,-13.95],[26.6,-14.2],[25.6,-16.0],[23.6,-17.5]];
@@ -290,7 +292,7 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
       {t0:160.9,id:6,wait:9,leg1:[...fromGate,[21.9,-17.95],[20.0,-18.5],[16,-18.6],[13.4,-19.0],[12.3,-20.0],[12.35,-22.5]],
         leg2:[[12.35,-22.5],[11.1,-22.4],[9.9,-22.5],[8.6,-22.4],[6.5,-21.8]]},
       // the second waits on the far side of the belt, clear of the way to the escalators
-      {t0:169.6,id:14,wait:24,leg1:[...fromGate,[22.9,-20.2],[22.2,-23.0],[20.5,-24.3],[18.2,-24.15]],
+      {t0:169.6,id:13,wait:24,leg1:[...fromGate,[22.9,-20.2],[22.2,-23.0],[20.5,-24.3],[18.2,-24.15]],
         leg2:[[18.2,-24.15],[15.6,-24.75],[13.4,-25.3],[11.6,-25.1],[10.2,-24.2],[8.4,-24.0],[6.6,-24.2]]}];
     for(const [i,{t0,id,wait,leg1,leg2}] of arrivals.entries()){
       const len=q=>q.slice(1).reduce((n,p,j)=>n+Math.hypot(p[0]-q[j][0],p[1]-q[j][1]),0);
@@ -402,12 +404,12 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
   // waiting on each platform and out in each neighbourhood.
   const tints=[[.55,.72,1.4],[1.2,.8,.6],[.62,.75,.95],[1.5,.6,.3],[.7,1.1,1.5],[.9,.9,.9],[1.3,.5,.45],[.8,1.2,.7]];
   for(const [n,s] of [3,4,5,6,7].map(i=>world.stations[i]).filter(Boolean).entries()){
-    const pick=j=>(n*5+j*3)%15,tint=j=>tints[(n+j)%tints.length];
+    const pick=(j,kind='stand')=>castFor(kind,n*5+j*3),tint=j=>tints[(n+j)%tints.length];
     anchor(s,pick(0),3.3,-12.4+n,-HALF+.2,{look:.2,bow:.05,lookTint:tint(0)});
     anchor(s,pick(1),6.7,18.6-n*.7,-HALF-.4,{look:-.25,lookTint:tint(1)});
     if(n%2===0)roller(s,7.2,19.3-n*.7,0x5a3d2b,.3);
-    sit(s,pick(2),8.5,-7,{bow:.2,paper:n%2===1,lookTint:tint(2)});
-    sit(s,pick(3),8.5,26.5,{look:.3,bow:.1,lookTint:tint(3)});
+    sit(s,pick(2,'sit'),8.5,-7,{bow:.2,paper:n%2===1,lookTint:tint(2)});
+    sit(s,pick(3,'sit'),8.5,26.5,{look:.3,bow:.1,lookTint:tint(3)});
   }
   const outside=[[world.lanterns,[[31,-8,.6],[38.5,6,-2.4],[24.6,24,2.9]],[[36.4,-23],[44,18]]],
     [world.kiln,[[33.2,-4.5,1.1],[38.4,10,-1.8],[26.4,20.5,-.4]],[[37.6,-6.4],[43.2,0]]],
@@ -415,8 +417,8 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     [world.hill,[[34,-2.2,1.4],[40,-9,.2],[27,14,2.2]],[[36,-4.2],[44,12]]]];
   for(const [n,[street,standing,seats]] of outside.entries()){
     if(!street)continue;
-    standing.forEach(([x,z,yaw],j)=>anchor(street,(n*4+j*5+2)%15,x,z,yaw,{look:(j-1)*.2,bow:.04+j*.03,lookTint:tints[(n*3+j)%tints.length]}));
-    seats.forEach(([x,z],j)=>sit(street,(n*3+j*7+1)%15,x,z,{bow:.15,lookTint:tints[(n+j*2)%tints.length]}));
+    standing.forEach(([x,z,yaw],j)=>anchor(street,castFor('stand',n*4+j*5+2),x,z,yaw,{look:(j-1)*.2,bow:.04+j*.03,lookTint:tints[(n*3+j)%tints.length]}));
+    seats.forEach(([x,z],j)=>sit(street,castFor('sit',n*3+j*7+1),x,z,{bow:.15,lookTint:tints[(n+j*2)%tints.length]}));
   }
 
   // Round 4, the life of each square: people at the café tables, vendors behind the fish stalls and
@@ -429,15 +431,15 @@ export async function populate(e,world,lib=new Library(e),ready=false) {
     [world.hill,{sit:[[32,27.75],[35,29.25]],stand:[[36.6,-19.6,-.2],[31.2,30.8,0]]}]];
   for(const [n,[street,{sit:seats,stand}]] of life.entries()){
     if(!street)continue;
-    seats.forEach(([x,z],j)=>{try{sit(street,(n*7+j*4+3)%15,x,z,{bow:.18,look:(j-1)*.2,lookTint:tint(n+j)})}catch{}});
-    stand.forEach(([x,z,yaw],j)=>anchor(street,(n*5+j*3+6)%15,x,z,yaw,{look:(j%2?.25:-.2),bow:.06,lookTint:tint(n*2+j)}));
+    seats.forEach(([x,z],j)=>{try{sit(street,castFor('sit',n*7+j*4+3),x,z,{bow:.18,look:(j-1)*.2,lookTint:tint(n+j)})}catch{}});
+    stand.forEach(([x,z,yaw],j)=>anchor(street,castFor('stand',n*5+j*3+6),x,z,yaw,{look:(j%2?.25:-.2),bow:.06,lookTint:tint(n*2+j)}));
   }
   // People strolling across the new squares: out along one lane and back.
   const lanes={3:[42.5,28.5],4:[41.2,29],6:[42.6,31],7:[42.6,33]};
   for(const [n,[sid,[xa,xb]]] of Object.entries(lanes).entries()){
     const s=world.stations[sid];if(!s?.street)continue;
     for(const [j,x] of [xa,xb].entries()){
-      const z0=j?25:-27,z1=-z0,id=(n*5+j*7+4)%15,lead=n*9+j*31;
+      const z0=j?25:-27,z1=-z0,id=castFor('walk',n*5+j*7+4),lead=n*9+j*31;
       walkers.push(pedestrian(world,lib,id,{stride:1.12+.05*j,seed:71.3+n*11+j*5,street:true,lookTint:[[.7,.8,1.1],[1.2,.8,.6],[.62,.75,.95],[1.5,.6,.3]][(n+j)%4]},sid,lead,104,[
         [lead,lead+48,[[x,z0],[x+.05,z0*.5],[x,0],[x-.05,z1*.5],[x,z1]],null,null],
         [lead+52,lead+100,[[x,z1],[x-.05,z1*.5],[x,0],[x+.05,z0*.5],[x,z0]],null,null]]));

@@ -8,6 +8,7 @@ import {SoundScene} from './sound.js';
 import {Art} from './graphics.js';
 import {tripAt,boardAt,STOPS,lineOf,M2} from './timetable.js';
 import {Touch,touchScreen} from './touch.js';
+import {PeopleDebug} from './people-debug.js';
 import {Player,START} from './player.js';
 import {Interface,readSettings} from './ui.js';
 import {directTour,TOUR_DURATION} from './tour.js';
@@ -230,7 +231,8 @@ class Experience{
         this.ui.toast('Check-in for '+f.code+' has closed  ·  you are on the next flight',3500);
         f=gateAt(f.departure+1);
       }
-      this.trip.checkIn(f,code=>this.world.stations[2].seats.some(q=>q.cabin===code&&q.occupied));this.ui.open('drop0');this.mission('checkin');
+      if(!this.trip.checkIn(f,code=>this.world.stations[2].seats.some(q=>q.cabin===code&&q.occupied))){this.ui.toast('This flight is full · choose a later one',3600);return}
+      this.ui.open('drop0');this.mission('checkin');
     }else if(what==='drink'){
       this.coffee=false;this.ui.open('security');this.ui.toast('Coffee finished  ·  no liquids in your bag');
     }else if(what==='screen'){
@@ -445,6 +447,7 @@ class Experience{
     window.addEventListener('keyup',ev=>this.keys.delete(ev.code));
     window.addEventListener('blur',()=>{this.keys.clear();this.drag=null});
     if(touchScreen())this.touch=new Touch(this);
+    if(new URLSearchParams(location.search).get('debug')==='people')this.peopleDebug=new PeopleDebug(this);
     window.addEventListener('resize',()=>this.resize());
     document.addEventListener('visibilitychange',()=>{
       this.last=performance.now();
@@ -495,6 +498,7 @@ class Experience{
     this.sim=sim;e.draw(sim);
     this.ui.update(now);
     this.touch?.update();
+    this.peopleDebug?.update();
     this.redraw=false;
   }
   run(){

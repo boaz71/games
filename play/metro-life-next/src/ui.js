@@ -34,7 +34,7 @@ const $=id=>document.getElementById(id);
 const storage='aurelia-m1-preferences-v1';
 export function readSettings(gpu) {
   const phone=matchMedia('(pointer: coarse)').matches;
-  const defaults={quality:phone||/HD Graphics 4|SwiftShader|llvmpipe/i.test(gpu)?'Performance':'Balanced',volume:52,muted:false,fov:63,sensitivity:35,motion:true,captions:true};
+  const defaults={quality:phone?'Mobile':/HD Graphics 4|SwiftShader|llvmpipe/i.test(gpu)?'Performance':'Balanced',volume:52,muted:false,fov:63,sensitivity:35,motion:true,captions:true};
   try {
     const pref=JSON.parse(localStorage.getItem(storage));
     if(pref&&Object.hasOwn(presets,pref.quality)){
@@ -201,7 +201,7 @@ export class Interface{
           (g.talking.friends?.length?' Gets on '+g.talking.friends.map(f=>(f.v>0?'well':'badly')+' with '+f.name).join(', ')+'.':'')+'</p>')+
         (who.arena&&arena.online?(!arena.name?
           '<div class="arena-ask"><label>Your name in IronCrypt Arena <input id="arena-name" maxlength="24" autocomplete="off" spellcheck="false"></label>'+btn('arena-name','So '+who.arena+' remembers you there too')+'</div>':
-          (()=>{const r=record(who.arena);if(!r)return '';const met=r.k+r.d+r.games>0;
+          (()=>{if(arena.taken)return '<p class="small">The name '+arena.name+' is already held by another player in Aurelia. Choose yours in the settings to be remembered.</p>';const r=record(who.arena);if(!r)return '';const met=r.k+r.d+r.games>0;
             return '<blockquote class="said arena">“'+(met?who.arenaLines.met:who.arenaLines.never).replace('{k}',r.k).replace('{d}',r.d).replace('{g}',Math.max(1,r.games))+'”</blockquote><p class="small">IronCrypt Arena · '+arena.name+'</p>'})()):'')+
         TOPICS.map(([t,label])=>btn('ask-'+t,(heard.includes(t)?'✓ ':'')+label)).join('')+btn('back','Goodbye',true);
     }else if(key==='missions'){

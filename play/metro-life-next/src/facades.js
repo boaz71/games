@@ -22,7 +22,8 @@ const lightbulb=light(0xffdc99,3.2),warmRoom=light(0xffc98a,.55),darkGlass=mat(0
 const potClay=mat(0xb4643f,'',1,.7,.02),farPane=mat(0x4f7083,'',1,.146,.361),farLit=mat(0xd9ba78,'',1,.326,0,.282);
 
 export const STYLES={
-  lantern:{bodies:[0xe8bb88,0xf3dfbd,0xeab07a,0xf2d6ac,0xe08c68,0xebb27a,0xf3cc94,0xeaa18a,0xe2c99e],brick:0,stucco:true,
+  // Lantern Row's pastels: warm ochres and creams with a few blue-grey, sage and rose houses between them
+  lantern:{bodies:[0xf6d09e,0xfbe9c8,0xf4bd8e,0xf6dbb2,0xc9dce0,0xf1a989,0xf7d49a,0xd9e6c8,0xf3c2bf,0xf0d8a8],brick:0,stucco:true,
     roof:'tile',levels:[2,3],ground:3.9,shutters:[1,4,1,0,4,2],decor:[0x7e3433,0x21534b,0x304959,0x563728,0x295043,0x754329]},
   kiln:{bodies:[0xf4ecda,0xeedcb8,0xe3c9a0,0xf2e6cc,0xe9cf9e,0xdfe2d6],brick:4,stucco:true,
     roof:'slate',levels:[1,2],ground:3.6,shutters:[4,1,0,4,2,1],decor:[0x2f4a3a,0x5a3a2a,0x3b4a5a,0x6b2f1c]},
@@ -43,10 +44,12 @@ function windowBoxes(e,parent,places){
   if(!places.length)return;
   const k=e.kit(),blooms=[0xd65759,0xffce64,0xc19cde,0xf6ebd9,0xe2557a].map(c=>mat(c,'',1,.7,.03,.1)),leaf=mat(0x46703a,'twill',1.1,.8);
   k.box(joinery,0,0,.2,1.28,.24,.3);
-  for(let i=0;i<9;i++){
-    const x=-.56+i*.14;
-    k.ellipsoid(leaf,x,.17,.2,.1,.09,.12,6);
-    k.ellipsoid(blooms[i%5],x+.03,.25,.24,.05,.045,.05,5);
+  // leaf cards and small flower heads: a few dozen triangles, not hundreds (instanced on every box)
+  const leafRect=e.art.get('leafMass').rect,leafCard={...mat(0x46703a,25,1,.816),rect:leafRect};
+  for(let i=0;i<7;i++){
+    const x=-.54+i*.18;
+    k.local(x,.2,.2,i*.9,q=>q.quad(leafCard,[-.14,.16,0],[.14,.16,0],[.14,-.05,.04],[-.14,-.05,.04]),.25,0);
+    k.box(blooms[i%5],x+.04,.29,.25,.07,.06,.07);
   }
   k.build('Window boxes',parent,places);
 }
@@ -55,7 +58,7 @@ function chimneys(e,parent,places){
   const k=e.kit();
   k.box(brickRed,0,.8,0,.78,1.6,.95);
   k.box(limestone,0,1.66,0,.92,.12,1.08);
-  for(const x of [-.17,.17])k.lathe(potClay,x,1.72,0,[[0,.12],[.32,.09],[.36,.11],[.4,0]],8);
+  for(const x of [-.17,.17])k.lathe(potClay,x,1.72,0,[[0,.12],[.32,.09],[.36,.11],[.4,0]],5);
   k.build('Chimney stacks',parent,places);
 }
 function dormers(e,parent,places,tile){

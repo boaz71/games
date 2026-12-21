@@ -33,6 +33,12 @@ export class Touch{
     }));
     // keep the stick as part of the keys the player reads (player.js)
     game.keys.stick=this.stick;
+    // never leave the stick or the look held: the app goes to the background, the screen turns, a call comes
+    const release=()=>{this.id=null;this.stick.x=this.stick.y=0;this.knob.style.transform='';game.drag=null};
+    for(const ev of ['blur','orientationchange','pagehide'])window.addEventListener(ev,release);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
+    this.base.addEventListener('lostpointercapture',ev=>{if(ev.pointerId===this.id)release()});
+    this.release=release;
   }
   press(what){
     const g=this.game;

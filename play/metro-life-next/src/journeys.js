@@ -2,6 +2,10 @@ import * as T from '../vendor/three.module.min.js';
 import { PERIOD } from './timetable.js';
 import {clamp,mix,smooth} from './math.js';
 import {supportHeight,stairAt,clearObstacle} from './player.js';
+import {canWalk,roles,castFault} from './rigs.js';
+// A walker must be a figure with a leg rig (rigs.js): a standing or seated
+// figure would glide, or walk in a sitting pose.
+const walkable=(id,where='')=>{if(!canWalk(id))castFault('Cast '+id+' ('+roles[id].name+') cannot walk '+where)};
 
 // Arc length, acceleration and deceleration are computed once per walk.
 // Every performance of a journey can be sampled at an arbitrary time,
@@ -72,7 +76,8 @@ function ride(a,sim,sample){
 // Each trip has a station entrance, a walk through a door while it is
 // open, a section relative to the carriage and an exit at another stop.
 export function traveller(world,lib,id,options,start,end){
-  const a=lib.make(id,world.e.scene,options);
+  walkable(id,'(traveller from '+world.stations[start.id]?.name+')');
+  const a=lib.make(id,world.e.scene,options);a.cast=id;a.kind='walk';
   const arrive=path(...start.enter),walkIn=path(...start.route),walkOut=path(...end.route);
   const from=world.stations[start.id],to=world.stations[end.id];
   const first=start.street?.[0]??start.enter[0];
@@ -109,7 +114,8 @@ export function traveller(world,lib,id,options,start,end){
   return a;
 }
 export function pedestrian(world,lib,id,options,station,start,periodLength,routes){
-  const a=lib.make(id,world.e.scene,options),s=world.stations[station];
+  walkable(id,'('+world.stations[station]?.name+(options.street?' street':'')+' '+routes[0][2][0].map(v=>v.toFixed(0))+')');
+  const a=lib.make(id,world.e.scene,options),s=world.stations[station];a.cast=id;a.kind='walk';
   const walks=routes.map(r=>({start:r[0],sample:path(...r)}));
   const plan=time=>{
     const t=period(time,start,periodLength);
