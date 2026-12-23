@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SOLARIS">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
   <script>{const f=window.fetch;window.fetch=async(...a)=>{for(let i=0;;i++){try{const r=await f(a[0] instanceof Request?a[0].clone():a[0],a[1]);if(i>4||!(r.status===429||r.status>=500))return r}catch(e){if(i>4||e.name==='AbortError')throw e}await new Promise(k=>setTimeout(k,300*2**i+Math.random()*300))}}}</script>
-<script type="module" crossorigin src="./assets/index-C9_h0GWE.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BvtSgF-S.css">
+<script type="module" crossorigin src="./assets/index-Dwf-RU7K.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BMw5xthc.css">
 </head>
 <body>
 <canvas id="view" aria-label="The view"></canvas>
@@ -26,6 +26,7 @@
   <div id="subject"></div>
   <div id="acts"></div>
   <div id="task" hidden></div>
+  <button id="tour" type="button" hidden><small></small><b></b><p></p><span></span></button>
   <div id="hint" role="status"></div>
   <div id="say" hidden></div>
   <div id="find" role="status"></div>
@@ -47,6 +48,7 @@
     <button type="button" data-press="photo" aria-label="Photograph"><svg viewBox="0 0 24 24"><path d="M4 8h4l1.5-2h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
     <button type="button" data-press="journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M6 4h11v16H6zM9 4v16M12 9h3"/></svg></button>
     <button type="button" data-press="map" aria-label="Map and course"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 14c2 5 16 1 18-5M21 9c-1-4-16 0-18 5"/></svg></button>
+    <button type="button" data-press="tour" aria-label="Guided tour, on or off"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg></button>
     <button type="button" data-press="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   </div>
 </div>
