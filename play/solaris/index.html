@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SOLARIS: Beyond Earth</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Space exploration in the browser: an orbital station, a small ship you can live in, the Moon, Mars, and the rings of Saturn.">
+<meta name="theme-color" content="#0b0d10">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SOLARIS">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
+  <script>{const f=window.fetch;window.fetch=async(...a)=>{for(let i=0;;i++){try{const r=await f(a[0] instanceof Request?a[0].clone():a[0],a[1]);if(i>4||!(r.status===429||r.status>=500))return r}catch(e){if(i>4||e.name==='AbortError')throw e}await new Promise(k=>setTimeout(k,300*2**i+Math.random()*300))}}}</script>
+<script type="module" crossorigin src="./assets/index-C9_h0GWE.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BvtSgF-S.css">
+</head>
+<body>
+<canvas id="view" aria-label="The view"></canvas>
+<div id="dip"></div>
+<div id="fps"></div>
+<div id="hud" hidden>
+  <div id="marks"></div>
+  <div id="cross"><i></i><b></b></div>
+  <div id="gauge"><div id="big"><b id="num"></b><i id="unit"></i></div><span id="place"></span><span id="extra"></span></div>
+  <div id="mode" hidden></div>
+  <div id="dockbox" hidden></div>
+  <div id="dot"></div>
+  <div id="subject"></div>
+  <div id="acts"></div>
+  <div id="task" hidden></div>
+  <div id="hint" role="status"></div>
+  <div id="say" hidden></div>
+  <div id="find" role="status"></div>
+</div>
+<div id="scope" hidden><div class="eye"></div><div class="cap"><b></b><span></span><p></p></div><div class="bar2"><button type="button" class="btn" data-s="-1">Previous</button><button type="button" class="btn" data-s="1">Next</button><button type="button" class="btn" data-s="photo">Photograph</button><button type="button" class="btn" data-s="0">Step back</button></div></div>
+<div id="touch" hidden>
+  <div class="t-look"></div><div class="t-move"><div class="stick"><i></i></div></div>
+  <div class="t-right">
+    <button type="button" data-hold="up" aria-label="Up, jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button type="button" data-hold="down" aria-label="Down, brake"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+    <button type="button" data-press="fast" aria-label="Faster"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg></button>
+    <button type="button" data-hold="rollL" class="fly" aria-label="Roll left"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 3 5.7M5 7v5h5"/></svg></button>
+    <button type="button" data-hold="rollR" class="fly" aria-label="Roll right"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 0-3 5.7M19 7v5h-5"/></svg></button>
+    <button type="button" data-press="assist" class="fly" aria-label="Flight computer on or off"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+  </div>
+  <div class="t-top">
+    <button type="button" data-press="lights" aria-label="Lights"><svg viewBox="0 0 24 24"><path d="M4 9h5l4-3v12l-4-3H4zM17 9l3-1M17 12h4M17 15l3 1"/></svg></button>
+    <button type="button" data-press="camera" class="ride" aria-label="Inside or outside view"><svg viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+    <button type="button" data-press="photo" aria-label="Photograph"><svg viewBox="0 0 24 24"><path d="M4 8h4l1.5-2h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+    <button type="button" data-press="journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M6 4h11v16H6zM9 4v16M12 9h3"/></svg></button>
+    <button type="button" data-press="map" aria-label="Map and course"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 14c2 5 16 1 18-5M21 9c-1-4-16 0-18 5"/></svg></button>
+    <button type="button" data-press="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+  </div>
+</div>
+<div id="panel" hidden></div>
+<div id="title">
+  <div class="mast"><h1>SOLARIS</h1><p>Beyond Earth</p></div>
+  <div id="load"><div class="bar"><i></i></div><span id="loadtext">Opening the hatch</span></div>
+  <nav id="menu" hidden></nav>
+</div>
+<div id="turn"><div><svg viewBox="0 0 48 48"><rect x="15" y="6" width="18" height="34" rx="3"/><path d="M8 40c4 5 12 6 18 4M40 8c-4-4-9-5-13-4"/></svg><p>Turn the phone sideways for the full view.</p><button type="button" id="stay">Stay upright</button></div></div>
+<noscript>SOLARIS needs JavaScript.</noscript>
+</body>
+</html>
