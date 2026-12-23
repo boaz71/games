@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ABYSS: The World Below</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="A living ocean in the browser: a research station, a small submersible, and animals with lives of their own.">
+<meta name="theme-color" content="#04161f">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="ABYSS">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
+  <script>{const f=window.fetch;window.fetch=async(...a)=>{for(let i=0;;i++){try{const r=await f(a[0] instanceof Request?a[0].clone():a[0],a[1]);if(i>4||!(r.status===429||r.status>=500))return r}catch(e){if(i>4||e.name==='AbortError')throw e}await new Promise(k=>setTimeout(k,300*2**i+Math.random()*300))}}}</script>
+<script type="module" crossorigin src="./assets/index-TVQ7VUBQ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Bw3_T6uX.css">
+</head>
+<body>
+<canvas id="view" aria-label="The ocean"></canvas>
+<div id="dip"></div>
+<div id="hud" hidden>
+  <div id="gauge"><b id="depth">0</b><i>m</i><span id="place"></span><span id="extra"></span></div>
+  <div id="dot"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/></svg></div>
+  <div id="subject"></div>
+  <button id="use" type="button" hidden><kbd id="usekey">E</kbd><span id="uselabel"></span></button>
+  <div id="hint"></div>
+  <div id="find" role="status"></div>
+</div>
+<div id="touch" hidden>
+  <div class="t-look"></div><div class="t-move"><div class="stick"><i></i></div></div>
+  <div class="t-right">
+    <button type="button" data-hold="up" aria-label="Ascend"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button type="button" data-press="use" class="big" aria-label="Interact"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></button>
+    <button type="button" data-hold="down" aria-label="Descend"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+    <button type="button" data-press="fast" aria-label="Faster"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg></button>
+  </div>
+  <div class="t-top">
+    <button type="button" data-press="lights" aria-label="Headlights"><svg viewBox="0 0 24 24"><path d="M4 9h5l4-3v12l-4-3H4zM17 9l3-1M17 12h4M17 15l3 1"/></svg></button>
+    <button type="button" data-press="camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+    <button type="button" data-press="photo" aria-label="Photograph"><svg viewBox="0 0 24 24"><path d="M4 8h4l1.5-2h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+    <button type="button" data-press="journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M6 4h11v16H6zM9 4v16M12 9h3"/></svg></button>
+    <button type="button" data-press="map" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></svg></button>
+    <button type="button" data-press="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+  </div>
+</div>
+<div id="doc" hidden><div id="doccap"><b></b><span></span></div><p>Live from the simulation. Press any key or tap to return.</p></div>
+<div id="panel" hidden></div>
+<div id="title">
+  <div class="mast"><h1>ABYSS</h1><p>The World Below</p></div>
+  <div id="load"><div class="bar"><i></i></div><span id="loadtext">Opening the hatch</span></div>
+  <nav id="menu" hidden></nav>
+</div>
+<div id="turn"><div><svg viewBox="0 0 48 48"><rect x="15" y="6" width="18" height="34" rx="3"/><path d="M8 40c4 5 12 6 18 4M40 8c-4-4-9-5-13-4"/></svg><p>Turn the phone sideways for the full view.</p><button type="button" id="stay">Stay upright</button></div></div>
+<noscript>ABYSS needs JavaScript.</noscript>
+</body>
+</html>
