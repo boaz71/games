@@ -162,3 +162,5 @@ dialog video,dialog img{width:100%;max-height:82vh;object-fit:contain;background
 .kin-card span{display:block;padding:14px 20px 16px;color:var(--ink);font-weight:600}
 .kin-card b{display:block;font:700 44px/1 var(--show)}
 @media(max-width:620px){.family>div{grid-template-columns:1fr}.family i{width:6px;height:34px;margin-inline:auto}}
+/* the film of all the worlds, on the home page */
+.tour{max-width:1080px;margin:0 auto;padding:0 var(--gut) clamp(30px,4vw,56px)}
