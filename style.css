@@ -1,5 +1,5 @@
 /* Station signage: white enamel, a yellow platform edge, and each game in its own line colour. */
-:root{--paper:#fff;--text:#14161a;--edge:#ffd21a;--gut:max(5vw,18px);--show:Karantina,"Arial Narrow",Impact,sans-serif;color-scheme:light}
+:root{--paper:#fff;--text:#14161a;--edge:#ffd21a;--gut:max(5vw,18px);--show:Karantina,"Arial Narrow",Impact,sans-serif;color-scheme:light dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:60px}
 body{margin:0;background:var(--paper);color:var(--text);font:18px/1.55 Assistant,"Segoe UI",Arial,sans-serif;overflow-x:clip}
@@ -11,9 +11,9 @@ p{margin:0;text-wrap:pretty}
 .skip{position:absolute;inset-inline-start:-999px}.skip:focus{inset-inline-start:10px;top:10px;z-index:9;background:#fff;padding:10px}
 .small{font-size:15.5px}
 
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;height:60px;padding-inline:var(--gut);background:#fff}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;height:60px;padding-inline:var(--gut);background:var(--paper)}
 .logo{display:flex;align-items:center;gap:10px;font:700 31px/1 var(--show);text-decoration:none;white-space:nowrap}
-.logo svg{width:26px;color:#14161a}
+.logo svg{width:26px}.logo circle{fill:var(--paper)}
 .top nav{display:flex;gap:clamp(12px,2.4vw,30px)}
 .top nav a{text-decoration:none;font-weight:600;padding-block:10px}
 .top nav a:hover{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:3px}
@@ -33,16 +33,16 @@ p{margin:0;text-wrap:pretty}
 .hero h1{font-size:clamp(50px,5.4vw,88px);line-height:.84}
 .side>p{margin-top:14px;max-width:34ch;font-size:19px}
 .show{grid-column:2;grid-row:1;position:relative;overflow:hidden;background:#000}
-.show>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}
+.show>:not(.tag){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}
 .show>.on{opacity:1}
 .board{list-style:none;margin:clamp(14px,2.6vh,28px) 0 0;padding:0;position:relative}
 .board::before{content:"";position:absolute;inset-inline-start:10px;top:22px;bottom:22px;width:6px;background:currentColor}
 .stop{display:flex;align-items:center;gap:16px;min-height:clamp(44px,5.4vh,54px);text-decoration:none}
-.dot{flex:none;width:26px;height:26px;border-radius:50%;border:6px solid currentColor;background:var(--hero-bg,var(--bg));position:relative;transition:background-color .3s}
+.dot{flex:none;width:26px;height:26px;border-radius:50%;border:6px solid currentColor;background:var(--hero-sw,none) var(--hero-bg,var(--bg));position:relative;transition:background-color .3s}
 .stop .n{font:700 clamp(27px,3.5vh,35px)/1 var(--show);flex:1;transition:transform .25s}
 .stop .st{font-size:15.5px;font-weight:600}
 .board .on .dot{background:var(--hero-accent)}
-.board .on .n{transform:translateX(-8px) scale(1.14);transform-origin:right}
+.board .on .n{transform:translateX(-8px) scale(1.14);transform-origin:right}.board .on .n.far{transform:none}
 .board .on .st{background:var(--hero-accent);color:var(--hero-on);padding:2px 10px;border-radius:6px}
 
 /* the tactile strip at the platform's edge */
@@ -79,7 +79,7 @@ section>h2{font-size:clamp(48px,6.4vw,92px);padding:clamp(44px,7vw,96px) var(--g
 .game section>h2,.get h2,.stats h2{font-size:clamp(42px,4.6vw,68px);padding:0 0 22px}
 .game>section.wrap{padding-block:clamp(26px,3.6vw,52px)}
 .cover{position:relative;height:min(50vh,600px);overflow:hidden;background:#000}
-.cover>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover>:not(.tag){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .intro{display:grid;grid-template-columns:1.1fr 1fr;gap:24px 60px;align-items:end}
 .intro h1{font-size:clamp(76px,11.5vw,184px);line-height:.78}
 .intro h1.long{font-size:clamp(60px,8.6vw,140px)}
@@ -168,3 +168,23 @@ dialog video,dialog img{width:100%;max-height:82vh;object-fit:contain;background
 .pack .kin-card{border-width:3px}.pack .kin-card img{aspect-ratio:16/9}.pack a.kin-card:hover b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 /* the film of all the worlds, on the home page */
 .tour{max-width:1080px;margin:0 auto;padding:0 var(--gut) clamp(30px,4vw,56px)}
+
+/* the colours of the games, as pictures: see plain() in build.mjs */
+.hero,.band,.tile,.game,.next,.kin-card{background-image:var(--sw,none)}
+
+/* whose world is on the screen: at the top, because the films carry their own words at the bottom */
+.tag{position:absolute;z-index:1;inset:0 0 auto;display:flex;align-items:center;gap:14px;padding:16px var(--gut) 54px;color:#fff;background:linear-gradient(rgb(0 0 0/.72),rgb(0 0 0/.4) 55%,transparent);pointer-events:none}
+.show .tag{padding-inline:clamp(18px,2.5vw,44px)}
+.tag b{font:700 clamp(34px,3.6vw,58px)/.9 var(--show);text-shadow:0 1px 10px rgb(0 0 0/.6)}
+.tag span{flex:none;padding:3px 13px;border-radius:6px;background:var(--accent);color:var(--on);font-weight:800;font-size:16px}
+@media(max-width:860px){.show .tag{padding-inline:var(--gut)}}
+
+/* at night: the page itself goes dark, every game keeps its own colour */
+@media(prefers-color-scheme:dark){
+ :root{--paper:#14161a;--text:#f1ede5;color-scheme:dark}
+ .skip:focus{background:#14161a}
+ .rail .dot{border-color:#f1ede5;--bg:#14161a}.rail::before{background:#f1ede5}.rail p{background:#14161a}
+ .foot{background:#1f1d17;color:#f1ede5}.foot .big{color:var(--edge)}
+ [style*="#e8dccb"]{--bg:#3b2c20!important;--ink:#f7ecdc!important}
+ .hero[style*="#e8dccb"]{--hero-bg:#3b2c20!important}
+}

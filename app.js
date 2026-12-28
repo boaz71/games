@@ -14,7 +14,7 @@
   // The line on the home page: every stop shows its world
   const hero = document.querySelector('.hero');
   if (hero) {
-    const stops = [...hero.querySelectorAll('.board li')], pics = [...hero.querySelectorAll('.show img')], clip = hero.querySelector('.show video');
+    const stops = [...hero.querySelectorAll('.board li')], pics = [...hero.querySelectorAll('.show img')], clip = hero.querySelector('.show video'), tag = hero.querySelector('.tag');
     let now = -1, touched = false, wait;
     const go = i => {
       if (i === now) return;
@@ -22,6 +22,8 @@
       const s = stops[i].dataset, set = (k, v) => hero.style.setProperty(k, v);
       set('--bg', s.bg); set('--ink', s.ink); set('--accent', s.accent); set('--on', s.on);
       set('--hero-bg', s.bg); set('--hero-accent', s.accent); set('--hero-on', s.on);
+      const sw = stops[i].style.getPropertyValue('--sw'); set('--sw', sw); set('--hero-sw', sw);
+      tag.querySelector('bdi').textContent = s.name; tag.querySelector('span').textContent = s.kind;
       stops.forEach((e, k) => e.classList.toggle('on', k === i));
       pics.forEach((p, k) => { if (k === i && !p.src) p.src = p.dataset.src; p.classList.toggle('on', k === i); });
       clip.classList.remove('on'); clip.pause(); clearTimeout(wait);
